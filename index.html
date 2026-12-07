@@ -770,7 +770,7 @@ function restoreExcludedVacancy(id){
  const j=data.jobs.find(x=>x.id===id);
  if(!j||!['Withdrawn','No-go'].includes(j.status))return;
  if(!confirm('Restore '+j.company+' — '+j.role+' for review? Its live vacancy and salary will need checking again.'))return;
- j.status='Needs verification';j.editedAt=new Date().toISOString();
+ j.status='Needs verification';j.isApplied=false;j.isRejected=false;j.archived=false;j.archiveRestoredAt=new Date().toISOString();j.editedAt=j.archiveRestoredAt;
  j.reviewFlag=[j.reviewFlag||'','Restored from excluded vacancies; reverify current opening before applying'].filter(Boolean).join('; ');
  draw();
 }
@@ -975,6 +975,8 @@ function cloudControls(){
  $('cloudPause').disabled=!signed||!cloudEnabled;
 }
 function latestRecord(oldRecord,newRecord){
+ if(oldRecord?.archived&&!newRecord?.archived&&!newRecord?.archiveRestoredAt)return oldRecord;
+ if(newRecord?.archived&&!oldRecord?.archived&&!oldRecord?.archiveRestoredAt)return newRecord;
  const t0=Date.parse(oldRecord.editedAt||'')||0,t1=Date.parse(newRecord.editedAt||'')||0;
  return t1>t0?newRecord:oldRecord;
 }
@@ -984,14 +986,16 @@ function mergedWorkspace(cloudData,localData){
  const deleted=[...(Array.isArray(cloudData?.deletedHistoryCompanies)?cloudData.deletedHistoryCompanies:[]),...(Array.isArray(localData?.deletedHistoryCompanies)?localData.deletedHistoryCompanies:[])].filter(x=>typeof x==='string'&&x.trim());
  const merged={jobs:[],history:[],updatedAt:TODAY,deletedHistoryCompanies:[...new Set(deleted)]};if(cloudData?.archiveReset)merged.archiveReset=cloudData.archiveReset;else if(localData?.archiveReset)merged.archiveReset=localData.archiveReset;if(cloudData?.preArchiveBackup)merged.preArchiveBackup=cloudData.preArchiveBackup;else if(localData?.preArchiveBackup)merged.preArchiveBackup=localData.preArchiveBackup;
  const cloudHistory=Array.isArray(cloudData?.history)?cloudData.history:[];
- const localHistory=Array.isArray(localData?.history)?localData.history:[];
+ const resetAt=Date.parse(cloudData?.archiveReset?.archivedAt||'')||0;
+ const freshLocal=rec=>!resetAt||!!rec?.archived||!!rec?.archiveRestoredAt||(Date.parse(rec?.editedAt||'')||0)>resetAt;
+ const localHistory=(Array.isArray(localData?.history)?localData.history:[]).filter(freshLocal);
  for(const rec of [...cloudHistory,...localHistory]){
   if(!validHistoryRecord(rec)||merged.deletedHistoryCompanies.some(n=>companyKey(n)===companyKey(rec.company)))continue;
   const i=merged.history.findIndex(h=>(h.id&&rec.id&&h.id===rec.id)||(h.sourceJobId&&rec.sourceJobId&&h.sourceJobId===rec.sourceJobId));
   if(i<0)merged.history.push(rec);else merged.history[i]=latestRecord(merged.history[i],rec);
  }
  const cloudJobs=Array.isArray(cloudData?.jobs)?cloudData.jobs:[];
- const localJobs=Array.isArray(localData?.jobs)?localData.jobs:[];
+ const localJobs=(Array.isArray(localData?.jobs)?localData.jobs:[]).filter(freshLocal);
  for(const rec of [...cloudJobs,...localJobs]){
   if(!validJobRecord(rec))continue;
   const i=merged.jobs.findIndex(j=>jobMatch(j,rec));
