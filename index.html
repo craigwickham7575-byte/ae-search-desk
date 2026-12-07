@@ -532,7 +532,7 @@ function renderDocumentList(){
    const caution=documentNeedsReview(f);
    const dt=new Date(f.created_at);
    const date=Number.isNaN(dt.valueOf())?'':dt.toLocaleDateString('en-GB',{day:'numeric',month:'short',year:'numeric'});
-   return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--hair);align-items:center"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+' · '+date+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(caution?'<div class="tiny" style="color:#9b4346;font-weight:700;margin-top:5px">⚠ Quality review required: small document may be incomplete. Do not submit without checking or replacing.</div>':'')+'</div><div class="actions"><button class="btn small" type="button" data-doc-view="'+esc(f.id)+'">◉ View</button><button class="btn small primary" type="button" data-doc-download="'+esc(f.id)+'">↓ Download</button><button class="btn small" type="button" data-doc-remove="'+esc(f.id)+'">Remove</button></div></div>';
+   return '<div style="display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;padding:13px 0;border-top:1px solid var(--hair);align-items:center"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+' · '+date+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(caution?'<div class="tiny" style="color:#9b4346;font-weight:700;margin-top:5px">⚠ Quality review required: small document may be incomplete. Do not submit without checking or replacing.</div>':'')+'</div><div class="actions">'+layoutPreviewButton(f)+'<button class="btn small primary" type="button" data-doc-download="'+esc(f.id)+'">↓ Download</button><button class="btn small" type="button" data-doc-remove="'+esc(f.id)+'">Remove</button></div></div>';
   }).join('');
   return '<div class="panel panelpad" style="margin-bottom:12px"><h3>'+esc(label)+'</h3>'+rows+'</div>';
  }).join('');
@@ -661,6 +661,13 @@ async function docxPlainText(blob){
  const paragraphs=Array.from(doc.getElementsByTagName('w:p'));
  const chunks=paragraphs.map(p=>Array.from(p.getElementsByTagName('*')).filter(n=>['w:t','w:tab','w:br','w:cr'].includes(n.nodeName)).map(n=>n.nodeName==='w:t'?n.textContent:n.nodeName==='w:tab'?'\t':'\n').join(''));
  return chunks.join('\n').replace(/\n{4,}/g,'\n\n\n').trim();
+}
+function layoutPreviewButton(f){
+ const name=String(f.original_name||'');
+ const word=/\.docx$/i.test(name);
+ const paired=word&&documentRecords.find(d=>d.job_id===f.job_id&&d.doc_type===f.doc_type&&String(d.original_name||'').toLowerCase()===name.replace(/\.docx$/i,'.pdf').toLowerCase());
+ if(paired)return '<button type="button" class="btn small" title="View the companion PDF layout. Download Word to inspect or edit the original DOCX." data-doc-view="'+esc(paired.id)+'">View PDF layout</button>';
+ return '<button type="button" class="btn small" data-doc-view="'+esc(f.id)+'">'+(word?'Text preview':'View')+'</button>';
 }
 async function viewDocument(id){
  if(!cloudClient||!cloudUser){documentStatus('Please sign in before viewing your private documents.');return;}
@@ -865,7 +872,7 @@ function renderJobPack(){
  const j=data.jobs.find(x=>x.id===activeEdit);if(!j)return;
  const docs=documentRecords.filter(d=>d.job_id==='job:'+j.id).sort((a,b)=>String(a.doc_type).localeCompare(String(b.doc_type))||String(a.original_name).localeCompare(String(b.original_name)));
  const p=j.outreachPlan||{};
- const files=docs.map(f=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--hair)"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(documentNeedsReview(f)?'<div class="tiny" style="color:#9b4346">Quality review required before use.</div>':'')+'</div><div class="actions"><button type="button" class="btn small" data-doc-view="'+esc(f.id)+'">View</button><button type="button" class="btn small primary" data-doc-download="'+esc(f.id)+'">Download</button></div></div>').join('');
+ const files=docs.map(f=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--hair)"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(documentNeedsReview(f)?'<div class="tiny" style="color:#9b4346">Quality review required before use.</div>':'')+'</div><div class="actions">'+layoutPreviewButton(f)+'<button type="button" class="btn small primary" data-doc-download="'+esc(f.id)+'">Download</button></div></div>').join('');
  const link=safeJobUrl(p.profileUrl),source=safeJobUrl(p.evidenceUrl);
  const message=(label,key)=>p[key]?'<div style="border:1px solid var(--hair);border-radius:9px;padding:12px;margin:10px 0;font-size:13px;line-height:1.55"><div class="sectionhead" style="margin-bottom:7px"><strong>'+label+'</strong><button type="button" class="btn small" data-copy-outreach="'+key+'">Copy</button></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p[key])+'</div></div>':'';
  const outreach=p.name?'<h3 style="margin:16px 0 8px">LinkedIn outreach</h3><div><strong>'+esc(p.name)+'</strong> · '+esc(p.role||'')+'</div><p class="tiny" style="margin:6px 0">'+esc(p.evidence||'')+'</p><div class="actions" style="margin:8px 0">'+(link?'<a class="btn small" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open LinkedIn profile ↗</a>':'')+(source?'<a class="btn small" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Contact evidence ↗</a>':'')+'</div><p class="tiny">'+esc(p.instruction||'Send manually when appropriate.')+'</p>'+message('Connection request','connection')+message('Message after applying','message'):'<h3 style="margin:16px 0 8px">LinkedIn outreach</h3><p class="tiny">No verified outreach plan prepared for this vacancy yet.</p>';
