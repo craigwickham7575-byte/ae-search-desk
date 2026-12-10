@@ -184,9 +184,8 @@ function load(){try{const saved=localStorage.getItem(KEY);if(saved){const o=JSON
  data=o;return}}}catch(e){storageWorks=false}data={jobs:SEED_JOBS,history:SEED_HISTORY,updatedAt:TODAY}}
 function save(){data.updatedAt=new Date().toISOString().slice(0,10);try{localStorage.setItem(KEY,JSON.stringify(data))}catch(e){storageWorks=false}if($('saveState')) $('saveState').textContent=storageWorks?'Saved in this browser. Also download a JSON backup.':'Local browser storage unavailable: export your JSON backup before closing.';scheduleCloudSave()}
 function companyKey(s){return String(s||'').toLowerCase().replace(/\(.*?\)/g,'').replace(/[^a-z0-9]/g,'').replace(/limited|ltd|recruitment|group|plc/g,'').trim()}
-function excluded(company){return false} // A previously applied company may offer a different role.
-function eligible(j){if(j.archived||j.isApplied||j.isRejected||['Withdrawn','No-go','Rejected'].includes(j.status))return false;if(!/^permanent\b/i.test(String(j.employment||'')))return false;if(j.salaryMin==null||!j.salaryVerified||!['Remote','Hybrid','Office'].includes(j.pattern))return false;return j.salaryMin>=(j.pattern==='Remote'?45000:60000)}
-function visible(j){return !j.archived&&!j.isApplied&&!j.isRejected&&['New','Needs verification','Reviewing','Shortlisted','Paused'].includes(j.status)}
+function eligible(j){if(!activeVacancy(j))return false;if(!/^permanent\b/i.test(String(j.employment||'')))return false;if(j.salaryMin==null||!j.salaryVerified||!['Remote','Hybrid','Office'].includes(j.pattern))return false;return j.salaryMin>=(j.pattern==='Remote'?45000:60000)}
+function visible(j){return activeVacancy(j)&&['New','Needs verification','Reviewing','Shortlisted','Paused'].includes(j.status)}
 function verif(j){return ['Needs verification','Paused'].includes(j.status)||/confirm|conflict|unknown|not verified|unconfirmed/i.test(j.reviewFlag||'')}
 function fitlabel(n){return n>=85?'Excellent alignment':n>=75?'Good fit, check gaps':n>=65?'Conditional fit':'Lower alignment'}
 function pill(text,cls=''){return `<span class="pill ${cls}">${esc(text)}</span>`}
@@ -272,8 +271,7 @@ function intakeCanAdvance(j){
 
 function shortlistCandidates(roles){
  const reviewable=new Set(['New','Needs verification','Reviewing','Shortlisted']);
- const activeEmployers=new Set(roles.filter(j=>!j.archived&&!j.isRejected&&!['Rejected','Withdrawn','No-go','Do not show'].includes(j.status)&&(j.isApplied||['Applied','Interview','Screening booked','Recruiter replied','Approved for preparation','Approved for Application','Awaiting document upload','Application prepared','Ready for Application'].includes(j.status))).map(employerGroup));
- return groupCompanyRoles(roles.filter(j=>visible(j)&&reviewable.has(j.status)&&!activeEmployers.has(employerGroup(j))&&intakeCanAdvance(j))).filter(j=>{
+ return roles.filter(j=>visible(j)&&reviewable.has(j.status)&&intakeCanAdvance(j)).filter(j=>{
   if(!reviewable.has(j.status))return false;
   if(/^contract\b|^temporary\b|^fixed.term\b/i.test(j.employment||''))return false;
   if(j.salaryVerified&&j.salaryMin!=null&&['Remote','Hybrid','Office'].includes(j.pattern)&&j.salaryMin<(j.pattern==='Remote'?45000:60000))return false;
@@ -499,7 +497,7 @@ function editInterview(id){
  if(!interviewBooked(record)&&record.status!=='Interview completed'&&$('f-status'))$('f-status').value='Interview scheduled';
  const el=$('interviewFields');if(el)el.scrollIntoView({block:'start',behavior:'smooth'});
 }
-function drawOverview(){const a=groupCompanyRoles(data.jobs.filter(visible));const short=automaticShortlist();const ready=a.filter(eligible);const needs=a.filter(x=>verif(x));const metrics=[['Tracked employers',a.length,'One primary vacancy per employer'],['Salary eligible',ready.length,'Guaranteed base minimum met'],['Top 3 shortlist',short.length,'Automatically ranked by fit'],['Checks needed',needs.length,'Verify before proceeding'],['Follow-ups',followUpItems().filter(x=>x.due&&x.due<=followUpISO(TODAY,7)).length,'Due or coming up in 7 days'],['Interviews',interviewItems().filter(x=>!x.isPast).length,'Booked or awaiting details']];const approved=data.jobs.filter(x=>x.status==='Approved for preparation'&&!x.isApplied&&!x.isRejected);const waiting=data.jobs.filter(x=>x.status==='Awaiting document upload'&&!x.isApplied&&!x.isRejected);$('approvalCount').textContent=approved.length+' approved · '+waiting.length+' need files';const awaitingCards=waiting.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)}</div><span class="tiny">Drafts produced: save the CV and cover letter to the private library</span></div><button type="button" class="btn small primary" data-open-docs="${esc(x.id)}">Upload files</button></div>`);const prepCards=approved.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)} · ${esc(x.location||'Location not recorded')}</div><span class="tiny">Salary or vacancy warnings are noted; your approval still triggers preparation</span></div><button type="button" class="btn small primary" data-open="${esc(x.id)}">Open role</button></div>`);$('approvedQueue').innerHTML=[...awaitingCards,...prepCards].join('')||'No applications currently waiting for preparation or document uploads.';$('metrics').innerHTML=metrics.map((x,i)=>`<button type="button" class="metric" data-metric="${i}" style="cursor:pointer;text-align:left;font:inherit;width:100%;color:inherit"><label>${x[0]}</label><div class="num">${x[1]}</div><div class="sub">${x[2]}</div></button>`).join('');$('overviewJobs').innerHTML=sorted(a).slice(0,5).map((j,i)=>card(j,i)).join('')||'<div class="empty">No researched roles have been published yet; check the feed status above.</div>';const upcoming=followUpItems();
+function drawOverview(){const a=groupCompanyRoles(data.jobs.filter(visible));const short=automaticShortlist();const ready=a.filter(eligible);const needs=a.filter(x=>verif(x));const metrics=[['Tracked employers',a.length,'One primary vacancy per employer'],['Salary eligible',ready.length,'Guaranteed base minimum met'],['Top 3 shortlist',short.length,'Automatically ranked by fit'],['Checks needed',needs.length,'Verify before proceeding'],['Follow-ups',followUpItems().filter(x=>x.due&&x.due<=followUpISO(TODAY,7)).length,'Due or coming up in 7 days'],['Interviews',interviewItems().filter(x=>!x.isPast).length,'Booked or awaiting details']];const approved=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Approved for preparation');const waiting=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Awaiting document upload');$('approvalCount').textContent=approved.length+' approved · '+waiting.length+' need files';const awaitingCards=waiting.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)}</div><span class="tiny">Drafts produced: save the CV and cover letter to the private library</span></div><button type="button" class="btn small primary" data-open-docs="${esc(x.id)}">Upload files</button></div>`);const prepCards=approved.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)} · ${esc(x.location||'Location not recorded')}</div><span class="tiny">Salary or vacancy warnings are noted; your approval still triggers preparation</span></div><button type="button" class="btn small primary" data-open="${esc(x.id)}">Open role</button></div>`);$('approvedQueue').innerHTML=[...awaitingCards,...prepCards].join('')||'No applications currently waiting for preparation or document uploads.';$('metrics').innerHTML=metrics.map((x,i)=>`<button type="button" class="metric" data-metric="${i}" style="cursor:pointer;text-align:left;font:inherit;width:100%;color:inherit"><label>${x[0]}</label><div class="num">${x[1]}</div><div class="sub">${x[2]}</div></button>`).join('');$('overviewJobs').innerHTML=sorted(a).slice(0,5).map((j,i)=>card(j,i)).join('')||'<div class="empty">No researched roles have been published yet; check the feed status above.</div>';const upcoming=followUpItems();
 const urgent=upcoming.filter(x=>x.due&&x.due<=followUpISO(TODAY,7));
 const preview=[...urgent,...upcoming.filter(x=>!urgent.includes(x))].slice(0,3);
 $('followups').innerHTML=preview.length?preview.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--hair)"><div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><b style="font-size:12px">${esc(x.company)}</b>${pill(x.due?(x.due<TODAY?'Overdue':x.due===TODAY?'Today':dateFmt(x.due)):'Date needed',x.due&&x.due<=TODAY?'warning':'')}</div><div class="tiny" style="margin:5px 0">${esc(x.nextAction||x.responseSummary||'Review next action').slice(0,130)}</div></div>`).join(''):'<p class="tiny">No active application follow-ups recorded.</p>';
@@ -540,26 +538,9 @@ function followUpISO(startDate,days=7){
  d.setUTCDate(d.getUTCDate()+days);
  return d.toISOString().slice(0,10);
 }
-function reconcileAppliedJobs(){
- for(const j of data.jobs){
-  if(j.archived||j.status!=='Applied'&&!j.isApplied)continue;
-  j.shortlisted=false;
-  j.isApplied=true;
-  j.status='Applied';
-  const key=companyKey(j.company);
-  let h=data.history.find(x=>!x.archived&&x.sourceJobId===j.id)||data.history.find(x=>!x.archived&&companyKey(x.company)===key&&x.role&&roleSignature(x.role)===roleSignature(j.role));
-  if(!h){
-   h={id:'history-from-'+j.id,company:j.company,role:j.role,status:'Applied',dateApplied:j.dateApplied||'',contact:j.contact||'',followUp:j.followUp||'',notes:'Application recorded from vacancy tracker. '+(j.notes||''),sourceJobId:j.id,editedAt:j.editedAt||new Date().toISOString()};
-   data.history.push(h);
-  }else if(h.sourceJobId===j.id||(!h.sourceJobId&&companyKey(h.company)===key&&(!h.role||h.role===j.role))){
-   let changed=false;
-   if(!h.sourceJobId){h.sourceJobId=j.id;changed=true;}
-   if(!h.role){h.role=j.role;changed=true;}
-   if(!h.dateApplied&&j.dateApplied){h.dateApplied=j.dateApplied;changed=true;}
-   if(!h.followUp&&j.followUp){h.followUp=j.followUp;changed=true;}
-   if(changed)h.editedAt=j.editedAt||new Date().toISOString();
-  }
- }
+function reconcileAppliedJobs(j){
+ if(data.history.some(h=>jobMatch(h,j)))return;
+ data.history.push({id:'history-from-'+j.id,company:j.company,role:j.role,url:j.url,status:'Applied',dateApplied:j.dateApplied||'',contact:j.contact||'',followUp:j.followUp||'',notes:'Application recorded from vacancy tracker. '+(j.notes||''),sourceJobId:j.id,editedAt:j.editedAt||new Date().toISOString()});
 }
 
 const DOC_BUCKET='ae-private-documents';
@@ -658,7 +639,7 @@ async function uploadDocument(){
   await loadDocuments();
   const uploadedTypes=new Set(documentRecords.filter(d=>d.job_id===target.key).map(d=>d.doc_type));
   const relevantJob=target.key.startsWith('job:')?data.jobs.find(j=>j.id===target.key.slice(4)):null;
-  if(relevantJob&&relevantJob.status==='Awaiting document upload'&&uploadedTypes.has('CV')&&uploadedTypes.has('Cover letter')){
+  if(workflowApproved(relevantJob)&&relevantJob.status==='Awaiting document upload'&&uploadedTypes.has('CV')&&uploadedTypes.has('Cover letter')){
    const timestamp=new Date().toISOString();
    relevantJob.status='Application prepared';
    relevantJob.preparationCompletedAt=timestamp;
@@ -850,6 +831,11 @@ function drawExcludedVacancies(){
   const link=safeJobUrl(j.url);
   return '<div class="excluded-vacancy-row"><div style="min-width:0"><b>'+esc(j.company)+'</b><div>'+esc(j.role)+'</div><div class="tiny">'+esc(j.status)+' · retained to block duplicate recommendations'+(link?' · <a href="'+esc(link)+'" rel="noopener noreferrer" target="_blank">Original advert</a>':'')+'</div></div><button type="button" class="btn small" data-restore-excluded="'+esc(j.id)+'">Restore for review</button></div>';
  }).join(''):'<p class="tiny">No withdrawn or ruled-out vacancies saved yet.</p>';
+ const holds=data.jobs.filter(j=>!processedVacancy(j)&&vacancyConflict(j));
+ if(holds.length)el.insertAdjacentHTML('beforeend','<h3>Vacancy identity checks</h3>'+holds.map(j=>
+  '<div class="excluded-vacancy-row"><div><b>'+esc(j.company)+' · '+esc(j.role)+'</b><div class="tiny">'+esc(vacancyConflict(j))+'</div></div><button class="btn small" data-open="'+esc(j.id)+'">Review</button></div>'
+ ).join(''));
+
 }
 function restoreExcludedVacancy(id){
  const j=data.jobs.find(x=>x.id===id);
@@ -861,8 +847,8 @@ function restoreExcludedVacancy(id){
 }
 
 
-function workflowApproved(j){return j&&!j.archived&&!j.isApplied&&!j.isRejected&&['Approved for preparation','Approved for Application','Awaiting document upload'].includes(j.status)}
-function workflowReady(j){return j&&!j.archived&&!j.isApplied&&!j.isRejected&&['Application prepared','Ready for Application'].includes(j.status)}
+function workflowApproved(j){return activeVacancy(j)&&['Approved for preparation','Approved for Application','Awaiting document upload'].includes(j.status)}
+function workflowReady(j){return activeVacancy(j)&&['Application prepared','Ready for Application'].includes(j.status)}
 function workflowLiveHistory(h){return h&&!h.archived&&!['Rejected','Withdrawn','Do not show'].includes(h.status)}
 function archiveRows(records,history){
  const q=($('archiveSearch').value||'').toLowerCase().trim();
@@ -890,10 +876,10 @@ function recordWorkflowApplication(id){
  const j=data.jobs.find(x=>x.id===id);if(!workflowReady(j))return;
  if(!confirm('Have you actually applied to '+j.company+'? The dashboard does not submit anything for you.'))return;
  j.status='Applied';j.isApplied=true;j.dateApplied=j.dateApplied||TODAY;j.followUp=j.followUp||followUpISO(j.dateApplied,7);j.lastAction='User confirmed application submitted on '+TODAY;j.editedAt=new Date().toISOString();
- reconcileAppliedJobs();draw();navigate('history');
+ reconcileAppliedJobs(j);draw();navigate('history');
 }
 
-function draw(){reconcileAppliedJobs();drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
+function draw(){drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
 const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Top 5 Shortlist','Top-scoring reviewable vacancies update automatically.'],approved:['Approved for Application','Specialist document queue.'],ready:['Ready for Application','Review documents and record submission.'],history:['Application History','Live application records.'],followups:['Follow-ups','Seven-day follow-up planning.'],archive:['Rejected / Withdrawn / Archived','Past records with original outcomes and documents.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
 const pageTrail=[];
 function navSnapshot(){
@@ -913,7 +899,7 @@ function choose(label,name,value,opts,wide=false){return `<div class="field ${wi
 function area(label,name,value,wide=true){return `<div class="field ${wide?'wide':''}"><label for="f-${name}">${esc(label)}</label><textarea name="${name}" id="f-${name}">${esc(value)}</textarea></div>`}
 
 function preparationButtonState(j){
- if(j.archived||j.isApplied||j.isRejected||['Applied','Interview','Rejected','Withdrawn','No-go'].includes(j.status))return {label:'Preparation unavailable',disabled:true};
+ if(processedVacancy(j)||vacancyConflict(j))return {label:'Preparation unavailable',disabled:true};
  if(j.status==='Approved for preparation')return {label:'Re-authorise preparation',disabled:false};
  if(workflowReady(j))return {label:'Ready for Application',disabled:true};
  if(j.status==='Awaiting document upload')return {label:'Awaiting prepared files',disabled:true};
@@ -941,7 +927,7 @@ async function syncPreparationApproval(id){
  banner.textContent='Preparation approved locally. Syncing approval to your private preparation queue…';
  const synced=await cloudSynchronize();
  const job=data.jobs.find(x=>x.id===id);
- if(synced&&job?.status==='Approved for preparation'){
+ if(synced&&workflowApproved(job)&&job.status==='Approved for preparation'){
   banner.textContent=job.company+': approved and saved to your private preparation queue. The preparation queue has the new request. If the ChatGPT preparation automation is paused, request a review in your ChatGPT Project. No application has been submitted.';
  }else if(synced&&['Application prepared','Awaiting document upload'].includes(job?.status)){
   banner.textContent=job.company+': latest preparation status is '+job.status+'. Check Documents.';
@@ -978,8 +964,8 @@ function careerEvidenceFields(j){
  }).join('')+'<button type="submit" class="btn primary">Save answers</button></section>';
 }
 
-function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Hybrid',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Permanent',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url);let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(v.status,v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${v.strengths.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div><div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>${careerList(careerVacancyChecks(v),'No outstanding checks recorded.')}</div><div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Vacancy and salary must be reconfirmed before applying.</div>${alternativeRoleNote(j,true)}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${preparationButtonState(j).disabled?'disabled':''}>${esc(preparationButtonState(j).label)}</button></div><p class="tiny">Approve for preparation saves your vacancy to your private queue. If it is already approved, choose Re-authorise preparation to register a fresh request after revisions. Saving the same status alone does not requeue it. ChatGPT application preparation can be paused for CV-quality review; approval never submits or emails an application.</p><div class="divider"></div>`}
-let form=`<form id="editForm">${j?careerEvidenceFields(v):''}<div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,['New','Needs verification','Reviewing','Shortlisted','Approved for preparation','Awaiting document upload','Application prepared','Applied','Interview','Rejected','Withdrawn','Paused','No-go'])}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Vacancy checks (one per line)','vacancyChecks',careerVacancyChecks(v).join('\n'))}${field('Contact person','contact',v.contact)}${field('Follow-up date','followUp',v.followUp,'date')}${field('Verification flag','reviewFlag',v.reviewFlag,true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div><div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived)$('deleteJob').disabled=true;if(cloudUser)void loadDocuments();$('sendPreparation').onclick=()=>approvePreparationFromForm(j);$('deleteJob').onclick=()=>{if(confirm('Delete this vacancy from the tracker?')){data.jobs=data.jobs.filter(x=>x.id!==id);closeModal();draw()}}} $('cancelEdit').onclick=closeModal;$('editForm').onsubmit=e=>{e.preventDefault();const approvalClick=e.target.dataset.approvalClick==='yes';delete e.target.dataset.approvalClick;const wasApprovedBeforeSave=v.status==='Approved for preparation';const f=new FormData(e.target);let comp=f.get('company').trim();if(!comp)return;if(!j&&data.jobs.some(x=>jobMatch(x,{company:comp,role:f.get('role').trim(),url:f.get('url'),location:f.get('location').trim()}))){alert('This exact vacancy is already recorded or archived. Review its record rather than adding a duplicate.');return}if(!j&&data.history.some(x=>companyKey(x.company)===companyKey(comp)&&x.role&&roleSignature(x.role)===roleSignature(f.get('role').trim()))){alert('This exact role already has an application history record. Review it before applying again.');return}if(!j&&previouslyWithdrawn({company:comp,role:f.get('role').trim(),url:f.get('url')})){alert('This vacancy is already recorded as Withdrawn or No-go. To reconsider it, restore the existing record from Settings > Excluded vacancies instead of creating a new entry.');return}const o={...v,id:j?.id||'job-'+Date.now(),company:comp,role:f.get('role').trim(),location:f.get('location').trim(),pattern:f.get('pattern'),patternDetail:f.get('patternDetail'),industry:f.get('industry'),employment:f.get('employment'),salaryMin:f.get('salaryMin')===''?null:Number(f.get('salaryMin')),salaryMax:f.get('salaryMax')===''?null:Number(f.get('salaryMax')),salaryText:f.get('salaryText'),salaryVerified:f.has('salaryVerified'),datePosted:f.get('datePosted'),dateChecked:f.get('dateChecked'),url:f.get('url'),source:f.get('source'),sourceQuality:f.get('sourceQuality'),fitScore:Math.max(0,Math.min(100,Number(f.get('fitScore')||0))),status:f.get('status'),recruitmentRoute:f.get('recruitmentRoute'),strengths:f.get('strengths').split('\n').map(x=>x.trim()).filter(Boolean),gaps:f.get('gaps').split('\n').map(x=>x.trim()).filter(Boolean),vacancyChecks:f.get('vacancyChecks').split('\n').map(x=>x.trim()).filter(Boolean),evidenceQuestions:careerEvidenceQuestions(v).map((q,i)=>{const answer=String(f.get('careerEvidence'+i)||'').trim();return answer===(q.answer||'')?q:{...q,answer,answeredAt:new Date().toISOString()}}),contact:f.get('contact'),followUp:f.get('followUp'),reviewFlag:f.get('reviewFlag'),notes:f.get('notes'),shortlisted:!!v.shortlisted,isApplied:f.has('isApplied'),isRejected:f.has('isRejected')};if(j&&['company','role','url','location','pattern','employment','salaryMin','salaryMax','salaryVerified'].some(k=>String(o[k]??'')!==String(v[k]??'')))delete o.initialVerification;if(o.status==='Approved for preparation'&&!wasApprovedBeforeSave&&!intakeCanAdvance(o)){alert('Initial verification must be completed by Alex before approval. Existing approved packs are unaffected.');return;}const newlyApplied=(o.status==='Applied'||o.isApplied)&&!(j&&(j.status==='Applied'||j.isApplied));if(o.isApplied||o.status==='Applied'){o.status='Applied';o.isApplied=true;if(newlyApplied){if(!o.dateApplied)o.dateApplied=TODAY;if(!o.followUp)o.followUp=followUpISO(o.dateApplied,7);}}if(o.isRejected)o.status='Rejected';if(o.status==='Approved for preparation'&&(!wasApprovedBeforeSave||approvalClick)){o.preparationRequestedAt=new Date().toISOString();o.preparationCompletedAt='';o.preparationDeliveredAt='';}o.editedAt=new Date().toISOString();if(j)Object.assign(j,o);else data.jobs.push(o);closeModal();draw();if(o.status==='Approved for preparation'&&(approvalClick||!wasApprovedBeforeSave))void syncPreparationApproval(o.id)};$('detailBack').classList.add('show')}
+function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Hybrid',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Permanent',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url);let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(v.status,v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${v.strengths.map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div><div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>${careerList(careerVacancyChecks(v),'No outstanding checks recorded.')}</div><div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Vacancy and salary must be reconfirmed before applying.</div>${alternativeRoleNote(j,true)}${vacancyConflict(j)?'<p class="tiny">'+esc(vacancyConflict(j))+'</p>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${preparationButtonState(j).disabled?'disabled':''}>${esc(preparationButtonState(j).label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><p class="tiny">Approve for preparation saves your vacancy to your private queue. If it is already approved, choose Re-authorise preparation to register a fresh request after revisions. Saving the same status alone does not requeue it. ChatGPT application preparation can be paused for CV-quality review; approval never submits or emails an application.</p><div class="divider"></div>`}
+let form=`<form id="editForm">${j?careerEvidenceFields(v):''}<div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,['New','Needs verification','Reviewing','Shortlisted','Approved for preparation','Awaiting document upload','Application prepared','Applied','Interview','Rejected','Withdrawn','Paused','No-go'])}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Vacancy checks (one per line)','vacancyChecks',careerVacancyChecks(v).join('\n'))}${field('Contact person','contact',v.contact)}${field('Follow-up date','followUp',v.followUp,'date')}${field('Verification flag','reviewFlag',v.reviewFlag,true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div><div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived)$('deleteJob').disabled=true;if(cloudUser)void loadDocuments();$('sendPreparation').onclick=()=>approvePreparationFromForm(j);if($('copyPreparationBrief'))$('copyPreparationBrief').onclick=()=>prepareRequest(j);$('deleteJob').onclick=()=>{if(confirm('Delete this vacancy from the tracker?')){data.jobs=data.jobs.filter(x=>x.id!==id);closeModal();draw()}}} $('cancelEdit').onclick=closeModal;$('editForm').onsubmit=e=>{e.preventDefault();const approvalClick=e.target.dataset.approvalClick==='yes';delete e.target.dataset.approvalClick;const wasApprovedBeforeSave=v.status==='Approved for preparation';const f=new FormData(e.target);let comp=f.get('company').trim();if(!comp)return;const o={...v,id:j?.id||'job-'+Date.now(),company:comp,role:f.get('role').trim(),location:f.get('location').trim(),pattern:f.get('pattern'),patternDetail:f.get('patternDetail'),industry:f.get('industry'),employment:f.get('employment'),salaryMin:f.get('salaryMin')===''?null:Number(f.get('salaryMin')),salaryMax:f.get('salaryMax')===''?null:Number(f.get('salaryMax')),salaryText:f.get('salaryText'),salaryVerified:f.has('salaryVerified'),datePosted:f.get('datePosted'),dateChecked:f.get('dateChecked'),url:f.get('url'),source:f.get('source'),sourceQuality:f.get('sourceQuality'),fitScore:Math.max(0,Math.min(100,Number(f.get('fitScore')||0))),status:f.get('status'),recruitmentRoute:f.get('recruitmentRoute'),strengths:f.get('strengths').split('\n').map(x=>x.trim()).filter(Boolean),gaps:f.get('gaps').split('\n').map(x=>x.trim()).filter(Boolean),vacancyChecks:f.get('vacancyChecks').split('\n').map(x=>x.trim()).filter(Boolean),evidenceQuestions:careerEvidenceQuestions(v).map((q,i)=>{const answer=String(f.get('careerEvidence'+i)||'').trim();return answer===(q.answer||'')?q:{...q,answer,answeredAt:new Date().toISOString()}}),contact:f.get('contact'),followUp:f.get('followUp'),reviewFlag:f.get('reviewFlag'),notes:f.get('notes'),shortlisted:!!v.shortlisted,isApplied:f.has('isApplied'),isRejected:f.has('isRejected')};const conflict=vacancyConflict(o);if(conflict&&(!j||o.status==='Approved for preparation'&&(!wasApprovedBeforeSave||approvalClick))){alert(conflict);return;}if(j&&['company','role','url','location','pattern','employment','salaryMin','salaryMax','salaryVerified'].some(k=>String(o[k]??'')!==String(v[k]??'')))delete o.initialVerification;if(o.status==='Approved for preparation'&&!wasApprovedBeforeSave&&!intakeCanAdvance(o)){alert('Initial verification must be completed by Alex before approval. Existing approved packs are unaffected.');return;}const newlyApplied=(o.status==='Applied'||o.isApplied)&&!(j&&(j.status==='Applied'||j.isApplied));if(o.isApplied||o.status==='Applied'){o.status='Applied';o.isApplied=true;if(newlyApplied){if(!o.dateApplied)o.dateApplied=TODAY;if(!o.followUp)o.followUp=followUpISO(o.dateApplied,7);}}if(o.isRejected)o.status='Rejected';if(o.status==='Approved for preparation'&&(!wasApprovedBeforeSave||approvalClick)){o.preparationRequestedAt=new Date().toISOString();o.preparationCompletedAt='';o.preparationDeliveredAt='';}o.editedAt=new Date().toISOString();if(j)Object.assign(j,o);else data.jobs.push(o);if(newlyApplied)reconcileAppliedJobs(o);closeModal();draw();if(o.status==='Approved for preparation'&&(approvalClick||!wasApprovedBeforeSave))void syncPreparationApproval(o.id)};$('detailBack').classList.add('show')}
 function openHistory(id){modalType='history';const h=id?data.history.find(x=>x.id===id):null;activeEdit=id;const v=h||{company:'',status:'Reported applied',dateApplied:'',role:'',contact:'',followUp:'',notes:''};$('drawerEyebrow').textContent='APPLICATION HISTORY';$('drawerTitle').textContent=h?h.company:'Record past application / exclusion';$('drawerSub').textContent='This company is blocked from appearing in fresh recommendations.';$('drawerBody').innerHTML=`${h?applicationOutreachCard(h):''}<form id="histForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${choose('Recorded status','status',v.status,['Applied','Awaiting reply','Recruiter replied','Screening booked','Interview scheduled','Interview completed','Final interview','Offer','Hired','No response','On hold','Reported applied','Prepared, unconfirmed','Rejected','Do not show','Interview','Withdrawn'])}${field('Role','role',v.role,true)}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${field('Application date','dateApplied',v.dateApplied,'date')}${field('Follow-up date','followUp',v.followUp,'date')}${field('Contact person','contact',v.contact,true)}${field('Verified contact email','contactEmail',v.contactEmail||'', 'email',true)}${field('Contact evidence / verification','contactEvidence',v.contactEvidence||'', 'text',true)}${field('Contact source URL','contactSource',v.contactSource||'', 'text',true)}${field('Last response date','lastResponseAt',v.lastResponseAt||'','date')}${area('Recruiter / employer response','responseSummary',v.responseSummary||'')}${area('Next action','nextAction',v.nextAction||'')}${area('Notes / evidence','notes',v.notes)}
 <div class="interview-form-heading" id="interviewFields"><h3>Interview / screening details</h3><p class="tiny">Enter UK local date and time. Set the recorded status to Screening booked or Interview scheduled to move it into the Interviews centre.</p></div>
 ${choose('Interview stage','interviewStage',v.interviewStage||'', ['', 'Telephone screening','Recruiter screening','First interview','Hiring manager interview','Technical / presentation','Final interview','Other'])}
@@ -995,10 +981,19 @@ ${area('Interview notes','interviewNotes',v.interviewNotes||'')}
 ${area('Interview outcome','interviewOutcome',v.interviewOutcome||'')}
 </div><div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${h?'<button type="button" class="btn danger" id="deleteHistory">Delete</button>':''}<button class="btn primary" type="submit">Save record</button></div></form>`;$('cancelEdit').onclick=closeModal;if(h)$('deleteHistory').onclick=()=>{if(confirm('Remove this employer from your exclusion register? This will allow its vacancies to appear again.')){data.history=data.history.filter(x=>x.id!==id);closeModal();draw()}};$('histForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const o={id:h?.id||'history-'+Date.now(),company:f.get('company').trim(),status:f.get('status'),role:f.get('role'),recruitmentRoute:f.get('recruitmentRoute'),dateApplied:f.get('dateApplied'),followUp:f.get('followUp'),contact:f.get('contact'),contactEmail:f.get('contactEmail'),contactEvidence:f.get('contactEvidence'),contactSource:f.get('contactSource'),lastResponseAt:f.get('lastResponseAt'),responseSummary:f.get('responseSummary'),nextAction:f.get('nextAction'),notes:f.get('notes'),interviewStage:f.get('interviewStage'),interviewFormat:f.get('interviewFormat'),interviewDate:f.get('interviewDate'),interviewTime:f.get('interviewTime'),interviewDuration:f.get('interviewDuration'),interviewPerson:f.get('interviewPerson'),interviewEmail:f.get('interviewEmail'),interviewLocation:f.get('interviewLocation'),interviewPrep:f.get('interviewPrep'),interviewNotes:f.get('interviewNotes'),interviewOutcome:f.get('interviewOutcome')};o.editedAt=new Date().toISOString();if(h)Object.assign(h,o);else data.history.push(o);closeModal();draw()};$('detailBack').classList.add('show')}
 function closeModal(){$('detailBack').classList.remove('show')}
-function prepareRequest(j){
+async function prepareRequest(j){
+ if(!workflowApproved(j)||j.status!=='Approved for preparation'){alert(vacancyConflict(j)||'This vacancy is not eligible for preparation.');return;}
+ if(!cloudUser){alert('Sign in to check current Application History before preparing a CV.');return;}
+ const {data:row,error}=await cloudClient.from('ae_workspace').select('content').eq('user_id',cloudUser.id).maybeSingle();
+ if(error||!Array.isArray(row?.content?.jobs)||!Array.isArray(row?.content?.history)){alert('Private vacancy and history checks could not be completed. Preparation is on hold.');return;}
+ const current=row.content.jobs.find(x=>x.id===j.id);
+ if(!current||processedVacancy(current)||current.status!=='Approved for preparation'||vacancyConflict(current,row.content)||!jobMatch({...current,id:''},{...j,id:''})){
+  alert('The latest private workspace does not confirm this posting is approved and clear of duplicate or prior application records.');return;
+ }
+ j=current;
  const approved=j.status==='Approved for preparation';
  const prompt=['Please prepare (do NOT submit) a tailored application for this vacancy using my verified Master CV, Career & Job Search Brief and latest Master Handover in my Account Executive Career & Job Search Project.','',
- 'Company: '+j.company,'Role: '+j.role,'Official job link: '+(j.url||'Not recorded'),'Working pattern: '+j.pattern,'Location: '+j.location,
+ 'Before any CV work, independently check current vacancies and Application History for this vacancy ID and official posting URL. Stop on a processed, duplicate or ambiguous match.','Vacancy ID: '+j.id,'Company: '+j.company,'Role: '+j.role,'Official job link: '+(j.url||'Not recorded'),'Working pattern: '+j.pattern,'Location: '+j.location,
  'Advertised salary: '+(j.salaryText||'Not stated'),'Guaranteed base verified: '+(j.salaryVerified?'Yes, as recorded in tracker; re-check employer':'No, verify before preparation'),
  'Initial verification: '+(initialVerificationComplete(j)?'Complete':'Outstanding / legacy approval'),'Verified job description: '+(j.initialVerification?.jobDescription||'Not captured'),'Fit rationale: '+(j.initialVerification?.fitRationale||'Not captured'),'Recorded strengths: '+(j.strengths||[]).join('; '),'Material gaps: '+(j.gaps||[]).join('; '),'Notes: '+(j.notes||''),'Status in dashboard: '+j.status,
  '',approved?'I have marked this role APPROVED FOR PREPARATION (not submission).':'This role is not marked Approved for preparation. Please review fit before drafting.',
@@ -1016,8 +1011,16 @@ function importFile(file){
   try{p=JSON.parse(txt);if(!Array.isArray(p.jobs)||!Array.isArray(p.history))throw Error('Not a Search Desk backup')}catch(e){alert('Invalid JSON backup. '+e.message);return}
   if(!confirm('Merge '+p.history.length+' application-history records and '+p.jobs.length+' saved vacancies into this browser? Existing status updates and shortlist decisions are preserved for records already present.'))return;
   let addedHistory=0, addedJobs=0;
-  for(const h of p.history){if(!h.company)continue;if(!data.history.some(x=>companyKey(x.company)===companyKey(h.company))){data.history.push(h);addedHistory++;}}
-  for(const j of p.jobs){if(!j.company||!j.role)continue;if(!data.jobs.some(x=>jobMatch(x,j))){data.jobs.push(j);addedJobs++;}}
+  for(const h of p.history){if(!h.company)continue;if(!data.history.some(x=>x.id&&x.id===h.id)){data.history.push(h);addedHistory++;}}
+  const importedJobs=p.jobs.filter(validJobRecord);
+  // Restore terminal records first so a stale active copy in the same backup stays out.
+  for(const j of importedJobs.filter(processedVacancy)){
+   if(data.jobs.some(x=>x.id&&x.id===j.id||processedVacancy(x)&&jobMatch(x,j)))continue;
+   data.jobs.push(j);addedJobs++;
+  }
+  for(const j of importedJobs){
+   if(canImportVacancy(j)&&!importedJobs.some(x=>processedVacancy(x)&&(jobMatch(x,j)||possibleVacancyMatch(x,j)))){data.jobs.push(j);addedJobs++;}
+  }
   draw();navigate('history');syncPublishedFeed();
   alert('Private import complete: '+addedHistory+' application-history records and '+addedJobs+' saved vacancies added. Existing status updates are preserved. Review the history and shortlist tabs. Export a new JSON backup after making changes.');
  });
@@ -1025,33 +1028,54 @@ function importFile(file){
 // Automatic *published* feed sync: reads the JSON refreshed by GitHub Actions.
 // This does not call job websites directly, and it does not submit applications.
 const FEED_URL='data/jobs-feed.json';
-function canonicalJobUrl(value){
- const raw=String(value||'').trim();if(!raw||!/^https?:\/\//i.test(raw))return '';
- const m=raw.match(/^https?:\/\/(?:www\.)?([^/:?#]+)(\/[^?#]*)?/i);
- if(!m)return '';
- const host=m[1].toLowerCase(),path=(m[2]||'').replace(/\/+$/,'').toLowerCase();
- if(!host.includes('.'))return '';
- const linkedin=host==='linkedin.com'&&path.match(/\/jobs\/view\/(\d+)/i);
- if(linkedin)return 'linkedin-job:'+linkedin[1];
- return host+path;
+function vacancyIdentity(value){
+ const raw=safeJobUrl(value);if(!raw)return null;
+ let url;try{url=new URL(raw)}catch(_){return null;}
+ const host=url.hostname.replace(/^www\./,'').toLowerCase();
+ const path=url.pathname.replace(/\/+$/,'');
+ let match;
+ if(/(^|\.)linkedin\.com$/.test(host)&&(match=path.match(/^\/jobs\/view\/(?:[^/]+-)?(\d+)$/i)))return {provider:'linkedin',key:match[1]};
+ if(host==='jobs.ashbyhq.com'&&(match=path.match(/^\/([^/]+)\/([0-9a-f-]{36})(?:\/application)?$/i)))return {provider:'ashby:'+match[1].toLowerCase(),key:match[2].toLowerCase()};
+ if((/^(?:job-)?boards\.greenhouse\.io$/.test(host)||host==='job-boards.eu.greenhouse.io')&&(match=path.match(/^\/([^/]+)\/jobs\/(\d+)$/i)))return {provider:'greenhouse:'+match[1].toLowerCase(),key:match[2]};
+ if(host==='jobs.lever.co'&&(match=path.match(/^\/([^/]+)\/([0-9a-f-]{36})(?:\/apply)?$/i)))return {provider:'lever:'+match[1].toLowerCase(),key:match[2].toLowerCase()};
+ const id=url.searchParams.get('gh_jid')||url.searchParams.get('jobId')||url.searchParams.get('job_id')||url.searchParams.get('jk');
+ if(id)return {provider:host,key:'query:'+id};
+ if(!path||/^\/(?:careers?|jobs?|vacancies|open-roles|apply|join-us)(?:\/(?:search|apply))?$/i.test(path)||/^\/jobs\/search(?:\/|$)/i.test(path))return null;
+ return {provider:host,key:path};
 }
-function roleSignature(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim().replace(/\s+/g,' ')}
+function roleSignature(s){return String(s||'').toLowerCase().replace(/[^a-z0-9]+/g,' ').trim()}
 function unconfirmedRecruiterClient(j){return /\b(undisclosed|client unknown|client not disclosed|confidential client)\b/i.test(j.company||'')}
-function withdrawnJobMatch(existing,candidate){
- if(!existing||!candidate||!['Withdrawn','No-go'].includes(existing.status))return false;
- if(existing.id&&candidate.id&&existing.id===candidate.id)return true;
- const a=canonicalJobUrl(existing.url),b=canonicalJobUrl(candidate.url);
- if(a&&b&&a===b)return true;
- // Different unidentified recruiter clients must not be treated as one employer.
- if(unconfirmedRecruiterClient(existing)||unconfirmedRecruiterClient(candidate))return false;
- const companyA=companyKey(existing.company),companyB=companyKey(candidate.company);
- return !!(companyA&&companyB&&companyA===companyB&&roleSignature(existing.role)&&roleSignature(existing.role)===roleSignature(candidate.role));
-}
-function previouslyWithdrawn(candidate){return data.jobs.some(existing=>(existing.archived||['Withdrawn','No-go'].includes(existing.status))&&jobMatch(existing,candidate))}
 function jobMatch(a,b){
- const u1=canonicalJobUrl(a.url),u2=canonicalJobUrl(b.url);
- return (a.id&&a.id===b.id) || (u1&&u2&&u1===u2) ||
-   (companyKey(a.company)===companyKey(b.company) && roleSignature(a.role)===roleSignature(b.role) && String(a.location||'').toLowerCase()===String(b.location||'').toLowerCase());
+ if(a.id&&a.id===b.id)return true;
+ if(a.sourceJobId&&a.sourceJobId===b.id||b.sourceJobId&&b.sourceJobId===a.id)return true;
+ const x=vacancyIdentity(a.url),y=vacancyIdentity(b.url);
+ return !!(x&&y&&x.provider===y.provider&&x.key===y.key);
+}
+function possibleVacancyMatch(a,b){
+ if(unconfirmedRecruiterClient(a)||unconfirmedRecruiterClient(b))return false;
+ const company=companyKey(a.company),role=roleSignature(a.role);
+ if(!company||company!==companyKey(b.company)||!role||role!==roleSignature(b.role))return false;
+ const x=vacancyIdentity(a.url),y=vacancyIdentity(b.url);
+ if(x&&y&&x.provider===y.provider)return false;
+ return true;
+}
+function processedVacancy(j){
+ return !!(j.archived||j.isApplied||j.isRejected||j.dateApplied||/^(?:applied|reported applied|interview.*|screening booked|recruiter replied|rejected|withdrawn|no.go|do not show|archived|closed|offer.*|hired)$/i.test(String(j.status||'').trim()));
+}
+function vacancyConflict(candidate,workspace=data){
+ const jobs=workspace.jobs.filter(j=>j!==candidate&&(!candidate.id||j.id!==candidate.id));
+ const history=workspace.history.map(h=>{
+  const linked=workspace.jobs.find(j=>h.sourceJobId&&j.id===h.sourceJobId);
+  return linked&&!h.url?{...h,url:linked.url}:h;
+ });
+ if(history.some(h=>jobMatch(h,candidate)))return 'This vacancy is already in Application History.';
+ if(jobs.some(j=>jobMatch(j,candidate)))return 'Another vacancy record has the same posting identity.';
+ if(history.some(h=>possibleVacancyMatch(h,candidate))||jobs.some(j=>possibleVacancyMatch(j,candidate)))return 'Another record may describe the same vacancy. Verify the posting identity before preparation.';
+ return '';
+}
+function activeVacancy(j){return !!j&&!processedVacancy(j)&&!vacancyConflict(j)}
+function canImportVacancy(j){
+ return !processedVacancy(j)&&!data.jobs.some(x=>jobMatch(x,j))&&!vacancyConflict(j);
 }
 async function syncPublishedFeed(){
  const b=$('feedBanner');
@@ -1065,8 +1089,7 @@ async function syncPublishedFeed(){
    if(!feed.generatedAt){b.textContent='Published site is ready, but the first automated job collection has not run. Open the GitHub Actions tab and run “Refresh AE vacancies”.';return;}
    let added=0, blocked=0, held=0;
    for(const j of feed.jobs){
-     if(j.isApplied||j.isRejected||excluded(j.company)||previouslyWithdrawn(j)){blocked++;continue;}
-     if(data.jobs.some(existing=>jobMatch(existing,j)))continue;
+     if(!validJobRecord(j)||!canImportVacancy(j)){blocked++;continue;}
      if(!intakeCanAdvance(j)){held++;continue;}
      data.jobs.push(j);added++;
    }
@@ -1106,14 +1129,14 @@ function mergedWorkspace(cloudData,localData){
  const localHistory=(Array.isArray(localData?.history)?localData.history:[]).filter(freshLocal);
  for(const rec of [...cloudHistory,...localHistory]){
   if(!validHistoryRecord(rec)||merged.deletedHistoryCompanies.some(n=>companyKey(n)===companyKey(rec.company)))continue;
-  const i=merged.history.findIndex(h=>(h.id&&rec.id&&h.id===rec.id)||(h.sourceJobId&&rec.sourceJobId&&h.sourceJobId===rec.sourceJobId));
+  const i=merged.history.findIndex(h=>h.id&&rec.id&&h.id===rec.id);
   if(i<0)merged.history.push(rec);else merged.history[i]=latestRecord(merged.history[i],rec);
  }
  const cloudJobs=Array.isArray(cloudData?.jobs)?cloudData.jobs:[];
  const localJobs=(Array.isArray(localData?.jobs)?localData.jobs:[]).filter(freshLocal);
  for(const rec of [...cloudJobs,...localJobs]){
   if(!validJobRecord(rec))continue;
-  const i=merged.jobs.findIndex(j=>jobMatch(j,rec));
+  const i=merged.jobs.findIndex(j=>j.id&&j.id===rec.id);
   if(i<0)merged.jobs.push(rec);else {const previous=merged.jobs[i],winner=latestRecord(previous,rec),other=winner===previous?rec:previous;merged.jobs[i]={...winner};for(const key of ['vacancyChecks','evidenceQuestions'])if(!Array.isArray(winner[key])&&Array.isArray(other[key]))merged.jobs[i][key]=other[key];if(!winner.initialVerification&&other.initialVerification&&['company','role','url','location','pattern','employment','salaryMin','salaryMax','salaryVerified'].every(k=>String(winner[k]??'')===String(other[k]??'')))merged.jobs[i].initialVerification=other.initialVerification;}
  }
  const damagedJobs=cloudJobs.filter(x=>!validJobRecord(x)).length;
