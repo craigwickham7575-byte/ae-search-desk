@@ -250,9 +250,18 @@ function careersFallback(j){const u=safeJobUrl(j.careersUrl);return u?'<a class=
     workingPattern:'confirmed'|'not disclosed',salary:'confirmed'|'not disclosed',
     recruitmentRoute:'Agency'|'Direct employer',fitRationale}
    An unknown salary is not a fit deduction. Do not invent verification. */
+function reviewedApplicationRoute(j,v){
+ if(!v||!safeJobUrl(j?.url))return false;
+ if(v.liveApplication===true)return true;
+ // An inspected advert can be shortlisted even when opening the final form needs Craig.
+ const link=safeJobUrl(j.url);
+ if(v.liveApplication!==false||!/^https?:\/\/(?:[a-z0-9-]+\.)?linkedin\.com\/jobs\//i.test(link))return false;
+ if(typeof v.applicationRouteNote!=='string'||!v.applicationRouteNote.trim())return false;
+ return (v.applicationRouteStatus==='LinkedIn listing'&&/\/jobs\/view\//i.test(link))||(v.applicationRouteStatus==='LinkedIn manual'&&/\/jobs\/search(?:\/|\?|$)/i.test(link));
+}
 function initialVerificationComplete(j){
  const v=j?.initialVerification;
- return !!(v&&typeof v.checkedAt==='string'&&Number.isFinite(Date.parse(v.checkedAt))&&safeJobUrl(v.sourceUrl)&&safeJobUrl(j.url)&&typeof v.jobDescription==='string'&&v.jobDescription.trim()&&v.liveApplication===true&&v.historyChecked===true&&v.fitAssessed===true&&typeof v.fitRationale==='string'&&v.fitRationale.trim()&&['confirmed','not disclosed'].includes(v.employment)&&['confirmed','not disclosed'].includes(v.workingPattern)&&['confirmed','not disclosed'].includes(v.salary)&&['Agency','Direct employer'].includes(v.recruitmentRoute));
+ return !!(v&&typeof v.checkedAt==='string'&&Number.isFinite(Date.parse(v.checkedAt))&&safeJobUrl(v.sourceUrl)&&safeJobUrl(j.url)&&typeof v.jobDescription==='string'&&v.jobDescription.trim()&&reviewedApplicationRoute(j,v)&&v.historyChecked===true&&v.fitAssessed===true&&typeof v.fitRationale==='string'&&v.fitRationale.trim()&&['confirmed','not disclosed'].includes(v.employment)&&['confirmed','not disclosed'].includes(v.workingPattern)&&['confirmed','not disclosed'].includes(v.salary)&&['Agency','Direct employer'].includes(v.recruitmentRoute));
 }
 function intakeCanAdvance(j){
  if(!initialVerificationComplete(j))return false;
@@ -263,7 +272,8 @@ function intakeCanAdvance(j){
 
 function shortlistCandidates(roles){
  const reviewable=new Set(['New','Needs verification','Reviewing','Shortlisted']);
- return groupCompanyRoles(roles.filter(j=>visible(j)&&reviewable.has(j.status)&&intakeCanAdvance(j))).filter(j=>{
+ const activeEmployers=new Set(roles.filter(j=>!j.archived&&!j.isRejected&&!['Rejected','Withdrawn','No-go','Do not show'].includes(j.status)&&(j.isApplied||['Applied','Interview','Screening booked','Recruiter replied','Approved for preparation','Approved for Application','Awaiting document upload','Application prepared','Ready for Application'].includes(j.status))).map(employerGroup));
+ return groupCompanyRoles(roles.filter(j=>visible(j)&&reviewable.has(j.status)&&!activeEmployers.has(employerGroup(j))&&intakeCanAdvance(j))).filter(j=>{
   if(!reviewable.has(j.status))return false;
   if(/^contract\b|^temporary\b|^fixed.term\b/i.test(j.employment||''))return false;
   if(j.salaryVerified&&j.salaryMin!=null&&['Remote','Hybrid','Office'].includes(j.pattern)&&j.salaryMin<(j.pattern==='Remote'?45000:60000))return false;
@@ -496,7 +506,7 @@ $('followups').innerHTML=preview.length?preview.map(x=>`<div style="padding:10px
 }
 function drawFilters(){const inds=[...new Set(data.jobs.map(j=>j.industry))].sort();const old=$('industryFilter').value; $('industryFilter').innerHTML='<option value="any">All industries</option>'+inds.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');$('industryFilter').value=inds.includes(old)?old:'any';const sts=[...new Set(data.jobs.map(j=>j.status))].sort();const olds=$('statusFilter').value;$('statusFilter').innerHTML='<option value="any">All statuses</option>'+sts.map(x=>`<option>${esc(x)}</option>`).join('');$('statusFilter').value=sts.includes(olds)?olds:'any'}
 function drawJobs(){const topIds=new Set(automaticShortlist().map(x=>x.id));let arr=data.jobs.filter(j=>visible(j)&&!topIds.has(j.id));const q=$('searchInput').value.toLowerCase().trim(),sal=$('salaryFilter').value,pattern=$('patternFilter').value,industry=$('industryFilter').value,days=$('dateFilter').value,status=$('statusFilter').value;if(q)arr=arr.filter(x=>[x.company,x.role,x.industry,x.location,x.notes,...(x.strengths||[]),...(x.gaps||[])].join(' ').toLowerCase().includes(q));if(pattern!=='any')arr=arr.filter(x=>x.pattern===pattern);if(industry!=='any')arr=arr.filter(x=>x.industry===industry);if(status!=='any')arr=arr.filter(x=>x.status===status);if(sal==='criteria')arr=arr.filter(eligible);else if(sal!=='any')arr=arr.filter(x=>x.salaryMin!=null&&x.salaryMin>=Number(sal));if(days==='unknown')arr=arr.filter(x=>!x.datePosted);else if(days!=='any')arr=arr.filter(x=>x.datePosted&&((new Date(TODAY)-new Date(x.datePosted))/86400000)<=Number(days));if($('onlyShort').checked)arr=data.jobs.filter(j=>visible(j)&&topIds.has(j.id));if($('onlyVerified').checked)arr=arr.filter(x=>x.salaryVerified);if($('hideNeeds').checked)arr=arr.filter(x=>!verif(x));arr=sorted(groupCompanyRoles(arr),$('sortFilter').value);$('resultsCount').textContent=arr.length+' primary opportunities after filters';$('jobList').innerHTML=arr.length?arr.map((x,i)=>card(x,i)).join(''):'<div class="empty"><b>No vacancies match these filters.</b>Try “Any / verify” salary or reveal unverified vacancies. The app will not relax your salary minimum silently.</div>'}
-function drawShort(){let arr=automaticShortlist();$('shortCount').textContent=arr.length+' roles';$('shortList').innerHTML=arr.length?arr.map((x,i)=>card(x,i)).join(''):'<div class="empty"><b>No suitable vacancies waiting for review</b>The five highest-fit verified vacancies will appear automatically. Existing unverified leads remain in All Outstanding until checked.</div>'}
+function drawShort(){let arr=automaticShortlist();$('shortCount').textContent=arr.length+' roles';$('shortList').innerHTML=arr.length?arr.map((x,i)=>card(x,i)).join(''):'<div class="empty"><b>No suitable vacancies waiting for review</b>The five highest-fit researched vacancies appear here. Direct applications are preferred; clearly flagged LinkedIn alternatives qualify too. Unchecked leads remain in All Outstanding.</div>'}
 
 function recruitmentRoute(record){
  const linked=record?.sourceJobId?data.jobs.find(j=>j.id===record.sourceJobId):null;
