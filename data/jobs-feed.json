@@ -1,14 +1,39 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-11T09:20:19+00:00",
+  "generatedAt": "2026-12-11T13:32:10+00:00",
   "providers": [
-    "Previously researched employer leads (0)",
+    "Previously researched employer leads (1)",
     "Remotive (0)"
   ],
   "warnings": [
+    "Researched employer leads retain their original check dates; they have not been revalidated by today's API refresh",
     "Adzuna not configured: add GitHub Actions secrets for wider UK coverage"
   ],
-  "freshnessDays": 14,
+  "freshnessDays": 30,
   "purpose": "Unverified leads; OTE and salary estimates never equal verified base",
-  "jobs": []
+  "jobs": [
+    {
+      "id": "research-refractal-ae-2026-11",
+      "company": "Refractal",
+      "role": "Account Executive EMEA",
+      "url": "https://jobs.ashbyhq.com/refractal/4aa656b0-3e3f-4657-81c5-14edd9117046",
+      "source": "Refractal careers (official)",
+      "sourceQuality": "Employer confirms £70,000–£130,000 base and on-site London full-time, but permanent wording and posting date are not confirmed.",
+      "location": "London",
+      "pattern": "Office",
+      "patternDetail": "Employer lists London and on-site; exact attendance pattern to confirm",
+      "industry": "AI / cybersecurity",
+      "employment": "Full-time; permanent to confirm",
+      "salaryMin": 70000,
+      "salaryMax": 130000,
+      "salaryText": "Employer advertised base £70,000–£130,000; separate commission",
+      "salaryVerified": true,
+      "datePosted": "",
+      "dateChecked": "2026-11-16",
+      "status": "Needs verification",
+      "fitScore": 0,
+      "strengths": [],
+      "gaps": []
+    }
+  ]
 }
