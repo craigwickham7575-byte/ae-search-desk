@@ -1,0 +1,26 @@
+name: Confirm released public dashboard bytes
+on:
+  push:
+    branches: [qa/one-click-workflow-browser-20261211]
+    paths: ['.github/workflows/verify-dashboard-release.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify cache-busted dashboard HTML against release blob
+        shell: bash
+        run: |
+          set -eu
+          expected='2c0c3200079e39c66f5ca86491be2138ca266ddb'
+          for attempt in $(seq 1 30); do
+            address="https://craigwickham7575-byte.github.io/ae-search-desk/?qa=$(date +%s)-${attempt}"
+            if curl --disable --fail --silent --show-error --proto '=https' --max-time 12 "$address" -o "$RUNNER_TEMP/dashboard-released.html"; then
+              actual=$(git hash-object "$RUNNER_TEMP/dashboard-released.html")
+              echo "Attempt $attempt: served dashboard blob $actual"
+              if [ "$actual" = "$expected" ]; then exit 0; fi
+            fi
+            sleep 8
+          done
+          exit 1
