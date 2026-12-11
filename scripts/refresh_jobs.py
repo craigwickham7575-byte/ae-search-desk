@@ -18,13 +18,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data" / "jobs-feed.json"
 NOW = dt.datetime.now(dt.timezone.utc)
 TODAY = NOW.date()
-BLOCKED = {
-    "edison smart", "dualentry", "eventogy", "chaos", "trustpilot",
-    "hozah", "sensor tower", "xapien", "goodfit", "closers club",
-    "twilio", "klaviyo", "maxwell bond", "3search", "customer.io",
-    "sona", "magentic", "ultimate asset",
-}
-TITLE_OK = re.compile(r"\b(account executive|strategic account manager|key account manager)\b", re.I)
+DISCOVERY_DAYS = 30
+TITLE_OK = re.compile(r"\b(account executive|strategic account manager|key account manager|new business manager|business development manager)\b", re.I)
 TITLE_BAD = re.compile(r"\b(intern|graduate|junior|sales development|business development representative|head of sales|sales director|vice president|vp sales|part.time)\b", re.I)
 UK = re.compile(r"\b(UK|United Kingdom|England|Scotland|Wales|Northern Ireland|Britain|London|Kent|Europe|EMEA|Worldwide|Global|Anywhere)\b", re.I)
 GBP = re.compile(r"£\s*([\d,]+(?:\.\d+)?)\s*(k)?\b", re.I)
@@ -49,7 +44,7 @@ def day(s):
 def recent(s):
     try:
         age = (TODAY - dt.date.fromisoformat(day(s))).days
-        return 0 <= age <= 14
+        return 0 <= age <= DISCOVERY_DAYS
     except ValueError:
         return False
 
@@ -73,24 +68,22 @@ def indicative_score(title, description, pattern, posted):
     score += (3 if pattern == "Remote" else 0) + (2 if recent(posted) else 0)
     return min(91, score)
 
-def strengths(description):
+def role_requirements(description):
     d = description.lower()
     mapping = [
-        (("outbound", "prospect"), "Verified outbound and self-sourced pipeline experience"),
-        (("full cycle", "full-cycle", "new business"), "Full-cycle B2B acquisition and closing experience"),
-        (("negotiat", "commercial"), "Commercial negotiation and pricing experience"),
-        (("roi", "business case"), "ROI business cases for senior stakeholders"),
-        (("account growth", "upsell", "expand"), "Account expansion experience at SalesAPE.ai and ADI"),
-        (("hubspot", "salesforce", "crm"), "HubSpot, Salesforce and Microsoft Dynamics 365 experience"),
+        (("outbound", "prospect"), "Outbound prospecting"),
+        (("full cycle", "full-cycle", "new business"), "New business development"),
+        (("negotiat",), "Commercial negotiation"),
+        (("roi", "business case"), "ROI or business case development"),
+        (("account growth", "upsell", "expand"), "Account expansion"),
+        (("hubspot", "salesforce", "crm"), "CRM use"),
     ]
     matches = [phrase for needles, phrase in mapping if any(needle in d for needle in needles)]
-    return matches[:4] or ["Consultative B2B selling; full JD fit requires human review"]
+    return matches[:4]
 
 def make(provider, source_id, company, title, place, pattern, industry, posted, url, description, employment, salary="", minimum=None, maximum=None):
     company, title, place = clean(company), clean(title), clean(place)
     if not company or not TITLE_OK.search(title) or TITLE_BAD.search(title):
-        return None
-    if company.casefold() in BLOCKED or not recent(posted):
         return None
     if not str(url).startswith("https://"):
         return None
@@ -116,12 +109,12 @@ def make(provider, source_id, company, title, place, pattern, industry, posted, 
         "url": url, "source": provider,
         "sourceQuality": "Unverified API lead; advertised/estimated salary is not confirmed base",
         "fitScore": indicative_score(title, desc, pattern, posted),
-        "strengths": strengths(desc), "gaps": gaps,
+        "roleRequirements": role_requirements(desc), "strengths": [], "gaps": gaps,
         "status": "Needs verification", "contact": "", "followUp": "",
         "notes": "Unverified discovery lead. No application authorised.",
         "isApplied": False, "isRejected": False,
         "reviewFlag": "Check employer URL, base, permanent contract, UK location",
-        "shortlisted": False, "lastAction": ""
+        "lastAction": ""
     }
 
 def remotive():
@@ -153,7 +146,7 @@ def adzuna(app_id, app_key):
         params = urllib.parse.urlencode({
             "app_id": app_id, "app_key": app_key, "results_per_page": 50,
             "what": what, "where": where, "permanent": 1, "full_time": 1,
-            "max_days_old": 14, "sort_by": "date", "content-type": "application/json"
+            "max_days_old": DISCOVERY_DAYS, "sort_by": "date", "content-type": "application/json"
         })
         response = get("https://api.adzuna.com/v1/api/jobs/gb/search/1?" + params)
         for item in response.get("results", []):
@@ -195,10 +188,24 @@ def main():
                 if isinstance(j, dict) and (
                     recent(j.get("datePosted")) or (
                         not j.get("datePosted") and recent(j.get("dateChecked"))
+                    ) or (
+                        isinstance(j.get("initialVerification"), dict)
+                        and j["initialVerification"].get("liveApplication") is True
+                        and recent(j["initialVerification"].get("checkedAt"))
                     )
                 )
             ]
-            jobs.extend(reviewed)
+            # Curated source files may contain historical dashboard fields.
+            # Publish only vacancy facts. Candidate evidence and workflow are private.
+            public_fields = (
+                "id", "company", "role", "url", "source", "sourceQuality", "location",
+                "pattern", "patternDetail", "industry", "employment", "salaryMin",
+                "salaryMax", "salaryText", "salaryVerified", "datePosted", "dateChecked",
+            )
+            for record in reviewed:
+                lead = {key: record[key] for key in public_fields if key in record}
+                lead.update(status="Needs verification", fitScore=0, strengths=[], gaps=[])
+                jobs.append(lead)
             sources.append(f"Previously researched employer leads ({len(reviewed)})")
             if reviewed:
                 warnings.append(
@@ -227,12 +234,15 @@ def main():
         return 1
     dedup = {}
     for job in jobs:
-        key = re.sub(r"[^a-z0-9]+", "", (job["company"] + job["role"] + job["location"]).lower())
+        # Private workspace history resolves duplicate applications and employer alternatives.
+        # Distinct requisitions can share an employer, title and location.
+        key = urllib.parse.urldefrag(job["url"]).url
+        job.pop("shortlisted", None)
         dedup.setdefault(key, job)
     unique = sorted(dedup.values(), key=lambda j: (j["datePosted"], j["fitScore"]), reverse=True)
     payload = {
         "schemaVersion": 1, "generatedAt": NOW.isoformat(timespec="seconds"),
-        "providers": sources, "warnings": warnings, "freshnessDays": 14,
+        "providers": sources, "warnings": warnings, "freshnessDays": DISCOVERY_DAYS,
         "purpose": "Unverified leads; OTE and salary estimates never equal verified base",
         "jobs": unique[:250]
     }
