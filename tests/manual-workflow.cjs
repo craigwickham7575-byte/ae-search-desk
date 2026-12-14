@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const { webcrypto,createHash } = require('node:crypto');
 
 function vacancy(id, company, fitScore) {
  const url = 'https://vacancies.example.invalid/postings/' + id;
@@ -20,7 +21,7 @@ function vacancy(id, company, fitScore) {
 }
 
 function privateStore() {
- const store = {row:{content:{jobs:[],history:[]},updated_at:'2026-01-01T00:00:00Z'},files:[],receiptReads:0};
+ const store = {bytes:new Map(),row:{content:{jobs:[],history:[]},updated_at:'2026-01-01T00:00:00Z'},files:[],receiptReads:0};
  store.from = table => {
   let update,columns;
   const filters = {};
@@ -29,6 +30,11 @@ function privateStore() {
    eq(key,value){filters[key]=value; return this;},
    update(value){assert.equal(table,'ae_workspace'); update=value; return this;},
    async maybeSingle(){
+    if(table==='ae_documents'){
+     assert.equal(filters.user_id,'fixture-owner');
+     const bytes=store.bytes.get(filters.id);
+     return {data:bytes?{content_base64:bytes.toString('base64')}:null};
+    }
     assert.equal(table,'ae_workspace');
     assert.equal(filters.user_id,'fixture-owner');
     if(!update) {
@@ -93,7 +99,7 @@ function dashboard(feed,store,storage=browserStorage()) {
   constructor(...args){ super(...(args.length?args:[FixtureDate.now()])); }
   static now(){ return Date.UTC(2030,0,1,12); }
  }
- const ctx=vm.createContext({Date:FixtureDate,
+ const ctx=vm.createContext({Date:FixtureDate,crypto:webcrypto,Blob,atob,
   document:{getElementById:element,addEventListener(){}},window:{addEventListener(){}},
   setInterval(){},clearTimeout,setTimeout(){},structuredClone,URL,localStorage:storage,location:{protocol:'https:'},
   fetch:async()=>({ok:true,json:async()=>({jobs:structuredClone(feed),generatedAt:'2026-01-02'})}),
@@ -105,6 +111,17 @@ function dashboard(feed,store,storage=browserStorage()) {
  run(`data={jobs:[],history:[]}; cloudUser={id:'fixture-owner'}; cloudClient=store; cloudEnabled=true;
       draw=()=>save(); openJob=id=>{activeEdit=id;}; refreshPackViews=()=>{};`);
  return {ctx,run,element,alerts,confirmations,storage};
+}
+
+// Synthetic containers exercise the browser readback and signatures. Font and extraction QA is independent.
+function addFile(store,jobId,slot) {
+ const [label,ext]=slot.split('.');
+ const type=label==='cv'?'CV':'Cover letter';
+ const id='file-'+store.files.length;
+ const bytes=Buffer.from(ext==='pdf'?'%PDF-1.7\n'+slot+'\n%%EOF\n':'PK\x03\x04'+slot);
+ store.bytes.set(id,bytes);
+ store.files.push({id,job_id:'job:'+jobId,doc_type:type,original_name:type+'.'+ext,file_size:bytes.length,user_id:'fixture-owner'});
+ return id;
 }
 
 test('researched discovery to Craig approval, Sophie handoff, Alex review and ready to apply',async()=>{
@@ -129,19 +146,17 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review and re
  assert.equal(store.files.length,0);
  assert.equal(ctx.workflowReady(job()),false);
 
- for(const type of ['CV','Cover letter']){
-  for(const ext of ['docx','pdf']){
-   const index=store.files.length,id='file-'+index;
-   store.files.push({id,job_id:'job:'+primary.id,doc_type:type,original_name:type+'.'+ext,file_size:40123});
-   element('pack-file-'+index).value=id;
-  }
- }
+ element('pack-file-0').value=addFile(store,primary.id,'cv.pdf');
+ element('pack-file-1').value=addFile(store,primary.id,'letter.pdf');
+ element('pack-tailoring-ref').value='Private recipe reference 1';
  await ctx.currentPackFiles(primary.id);
  assert.equal(ctx.workflowReady(job()),false,'file delivery must not release a pack');
  await packAction('handoff');
  assert.equal(storedJob().status,'Awaiting Alex QA');
  assert.equal(ctx.workflowReady(job()),false);
- assert.equal(storedJob().packReviewLog[0].fileIds.length,4);
+ assert.equal(storedJob().packReviewLog[0].fileIds.length,2);
+ assert.equal(storedJob().packReviewLog[0].files['cv.pdf'],createHash('sha256').update(store.bytes.get('file-0')).digest('hex'));
+ assert.equal(storedJob().packReviewLog[0].tailoringRef,'Private recipe reference 1');
 
  element('pack-review-note').value='Independent QA fixture 001';
  await packAction('release');
@@ -150,6 +165,18 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review and re
  assert.equal(ctx.workflowReady(job()),true);
  assert.deepEqual(Array.from(storedJob().packReviewLog,e=>e.decision),['prepared','pass']);
  assert.equal(store.row.content.history.length,0,'manual application submission is separate');
+
+ const reloaded=dashboard([],store);
+ await reloaded.ctx.cloudSynchronize();
+ const persisted=reloaded.run("data.jobs.find(j=>j.id==='candidate-a')");
+ assert.equal(reloaded.ctx.workflowReady(persisted),false,'a fresh session must verify the private files');
+ await reloaded.ctx.currentPackFiles(primary.id);
+ assert.equal(reloaded.ctx.workflowReady(persisted),true,'two PDFs and independent signoff survive reload');
+ const prior=Buffer.from(store.bytes.get('file-0'));
+ store.bytes.get('file-0')[10] ^= 1;
+ await reloaded.ctx.currentPackFiles(primary.id);
+ assert.equal(reloaded.ctx.workflowReady(persisted),false,'same-size byte change invalidates the release');
+ store.bytes.set('file-0',prior);
 
  store.files.pop();
  await ctx.currentPackFiles(primary.id);
@@ -323,4 +350,114 @@ test('an unavailable browser store prevents a local-only success receipt',async(
  assert.equal(store.row.content.jobs[0].status,'Reviewing');
  assert.deepEqual(ui.alerts,[]);
  assert.deepEqual(ui.confirmations,[]);
+});
+
+async function packFixture(requirements={}) {
+ const store=privateStore(),id='pack-review';
+ const job={...vacancy(id,'Synthetic pack employer',88),status:'Approved for preparation',preparationRequestedAt:'2029-01-01T00:00:00Z',word_requirements:requirements};
+ store.row.content.jobs=[job];
+ const ui=dashboard([],store);
+ await ui.ctx.cloudSynchronize();
+ const current=()=>ui.run('data.jobs[0]');
+ const action=key=>ui.ctx.recordPackAction({dataset:{packAction:key,packJob:id}});
+ const select=slot=>{
+  const index=store.files.length;
+  ui.element('pack-file-'+index).value=addFile(store,id,slot);
+ };
+ ui.element('pack-tailoring-ref').value='Private instructions for '+id;
+ ui.element('pack-review-note').value='Verified QA record for '+id;
+ return {...ui,current,action,select,store};
+}
+
+for(const [route,extra] of [['CV DOCX',['cv.docx']],['Cover letter DOCX',['letter.docx']],['Both DOCX files',['cv.docx','letter.docx']]]){
+ test('Word is added only with employer evidence and cannot replace either PDF — '+route,async()=>{
+  const reason='Confirmed in the employer application form';
+  const f=await packFixture(Object.fromEntries(extra.map(k=>[k,reason])));
+  const form={};
+  assert.equal(f.ctx.saveWordRequirements(form,route,''),false);
+  assert.equal(f.ctx.saveWordRequirements(form,route,reason),true);
+  assert.equal(f.ctx.packRequestKey({...f.current(),...form}),f.ctx.packRequestKey(f.current()));
+  assert.deepEqual(Array.from(f.ctx.packFormats(f.current()),fmt=>fmt.slot),['cv.pdf','letter.pdf',...extra]);
+  f.select('cv.pdf');f.select('letter.pdf');
+  await f.action('handoff');
+  assert.equal(f.current().status,'Approved for preparation');
+  assert.match(f.alerts.pop(),/employer-required/);
+  extra.forEach(f.select);
+  const ids=f.store.files.map(d=>d.id);
+  assert.equal(f.ctx.packFilesPresent(f.current(),ids.slice(1),f.store.files),false);
+  await f.action('handoff');
+  assert.equal(f.current().status,'Awaiting Alex QA');
+  await f.action('release');
+  assert.deepEqual(f.alerts,[]);
+  assert.equal(f.ctx.workflowReady(f.current()),true);
+  const review=f.current().packReviewLog.at(-1);
+  assert.ok(review.passedChecks.includes('requested Word files opened, rendered and matched to the PDFs'));
+  assert.equal(Object.keys(review.files).length,2+extra.length);
+  f.current().word_requirements={};
+  assert.equal(f.ctx.workflowReady(f.current()),false,'changed employer requirement needs fresh review');
+ });
+}
+
+test('invalid Word routes and legacy catalogue-only decisions fail closed without deleting the history',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ const j=f.current(),docs=f.store.files;
+ const ids=docs.map(d=>d.id);
+ assert.equal(f.ctx.packFilesPresent(j,ids,docs),true);
+ for(const bad of [{ 'cv.docx':' ' },[],null,{'other.docx':'requested'}]){
+  assert.equal(f.ctx.packFilesPresent({...j,word_requirements:bad},ids,docs),false);
+ }
+ for(const mutate of [{user_id:'unrelated'},{job_id:'job:another'},{file_size:0},{original_name:'CV.docx'},{doc_type:'Cover letter'},{mime_type:'text/plain'}]){
+  assert.equal(f.ctx.packFilesPresent(j,ids,[{...docs[0],...mutate},docs[1]]),false);
+ }
+ assert.equal(f.ctx.packFilesPresent(j,[ids[0],ids[0]],docs),false);
+ assert.equal(f.ctx.packFilesPresent(j,ids,[...docs,docs[0]]),false);
+ const legacy=[addFile(f.store,j.id,'cv.docx'),ids[0],addFile(f.store,j.id,'letter.docx'),ids[1]];
+ j.packReviewLog=[{decision:'pass',fileIds:legacy,reviewNote:'Legacy complete',fileVersion:'legacy'}];
+ j.status='Ready for Application';
+ await f.ctx.currentPackFiles(j.id);
+ assert.equal(f.ctx.workflowReady(j),false);
+ assert.equal(f.ctx.workflowApproved(j),true);
+ assert.ok(legacy.every(id=>f.ctx.reviewedFile([j],id)));
+ assert.equal(f.store.files.length,4);
+});
+
+test('recipe and independent QA evidence are mandatory, and any byte change after handoff blocks release',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ f.element('pack-tailoring-ref').value='';
+ await f.action('handoff');
+ assert.match(f.alerts.pop(),/tailoring/);
+ f.element('pack-tailoring-ref').value='Verified recipe';
+ await f.action('handoff');
+ assert.equal(f.current().status,'Awaiting Alex QA');
+ f.element('pack-review-note').value='';
+ await f.action('release');
+ assert.match(f.alerts.pop(),/review reference/);
+ f.element('pack-review-note').value='Review complete';
+ f.store.bytes.get('file-0')[10]^=1;
+ await f.action('release');
+ assert.match(f.alerts.pop(),/file changed/);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ await f.action('return');
+ assert.equal(f.current().status,'Approved for preparation');
+ assert.equal(f.current().packReviewLog.length,2);
+});
+
+test('wrong file signature, identical content and a missing private blob all block handoff',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ const one=f.store.bytes.get('file-0');
+ f.store.bytes.set('file-0',Buffer.alloc(one.length));
+ await f.action('handoff');
+ assert.match(f.alerts.pop(),/file structure/);
+ f.store.bytes.set('file-0',one);
+ f.store.bytes.set('file-1',one);
+ f.store.files[1].file_size=one.length;
+ await f.action('handoff');
+ assert.match(f.alerts.pop(),/distinct/);
+ f.store.bytes.delete('file-0');
+ await f.action('handoff');
+ assert.match(f.alerts.pop(),/No private file content/);
+ assert.equal(f.current().status,'Approved for preparation');
 });
