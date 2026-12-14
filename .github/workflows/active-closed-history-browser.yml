@@ -1,0 +1,19 @@
+name: Isolated browser test for active and closed applications
+on:
+  push:
+    branches: [qa/active-closed-history-browser-20261214]
+    paths: ['tests/active-closed-history-browser.cjs']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Install pinned browser test client
+        run: npm install --no-save --ignore-scripts --no-package-lock playwright-core@1.55.0
+      - name: Exercise active and closed history with synthetic fixtures
+        run: node tests/active-closed-history-browser.cjs
