@@ -88,6 +88,33 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 .workflow-archive-card{display:grid;grid-template-columns:1fr 2fr auto;gap:14px;align-items:center;border-top:1px solid var(--hair);padding:15px}.workflow-archive-card:first-child{border-top:0}
 #view-history>.notice,#view-shortlist>.rules,#view-opportunities>.rules{display:none}
 @media(max-width:980px){.workflow-home{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.main{padding:15px!important}.workflow-home{gap:10px}.workflow-tile{min-height:142px;padding:16px}.workflow-tile .label{font-size:15px}.workflow-archive-card{display:block}.workflow-archive-card>*{margin:6px 0}}@media(max-width:360px){.workflow-home{grid-template-columns:1fr}}
+.life-heading{margin:3px 0 13px;font-weight:700;color:#14645d;font-size:14px}
+.life-links,.life-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap}
+.life-links{border-top:1px solid var(--hair);padding-top:12px;margin-top:16px}
+.life-info,.life-timeline{margin:13px 0;font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.life-info summary,.life-timeline summary{cursor:pointer;color:var(--ink);font-weight:600}
+.life-timeline{border:1px solid var(--hair);border-radius:12px;padding:12px}
+.life-timeline ul{padding:0;list-style:none;margin:0}
+.life-timeline li{padding:10px 0;border-top:1px solid var(--hair);margin-top:8px}
+.life-timeline li b{color:var(--ink);margin-right:10px}
+.life-timeline li small{display:block;font-size:12px}
+.historyrow .life-actions{margin-top:6px}
+.historyrow>div{min-width:0;overflow-wrap:anywhere}
+.historyrow .btn{white-space:normal}
+#draftEditor .btn:disabled{opacity:.46;cursor:default;pointer-events:none}
+@media(min-width:981px){.historyrow{grid-template-columns:minmax(110px,1.1fr) minmax(125px,1.4fr) minmax(110px,1fr) minmax(110px,1fr) 165px}}
+@media(max-width:730px){
+ .historyrow.head{display:none}
+ .historyrow{grid-template-columns:minmax(0,1fr);gap:8px}
+ .historyrow>div:last-child,.historyrow .life-actions{display:flex;gap:5px;flex-wrap:wrap;margin-top:0}
+ .historyrow .hide-mobile.tiny{display:block!important}
+ #histForm .modalbar,#draftEditor .modalbar{position:static}
+}
+.follow-card:has(.life-heading){display:flex;flex-direction:column}
+.follow-card:has(.life-heading) .follow-card-actions{margin-top:auto;padding:15px 0 0}
+.life-timeline p{white-space:pre-wrap}
+#lifeCompleteForm .field{margin:14px 0}
+#interviewCompleteForm .modalbar,#histForm .modalbar{flex-wrap:wrap}
 </style></head>
 <body><div class="app"><aside class="sidebar"><div class="logo"><div class="mark">AE</div><div><b>Search Desk</b><small>Career command centre</small></div></div><nav class="nav" id="nav"><button data-view="overview" class="active">▦ &nbsp; Overview</button><button data-view="opportunities">▤ &nbsp; Vacancies</button><button data-view="shortlist">☆ &nbsp; Shortlist</button><button data-view="history">◷ &nbsp; Application history</button><button data-view="followups">◴ &nbsp; Follow-ups</button><button data-view="interviews">▣ &nbsp; Interviews</button><button data-view="documents">▣ &nbsp; Documents</button><button data-view="settings">⚙ &nbsp; Settings & backup</button></nav><div class="sidebar-bottom"><strong>Approval-first workflow</strong><span>Discovery → shortlist → Craig’s approval → Sophie’s preparation → Alex QA → Craig’s release → ready to apply. No automated submissions or recruiter contact.</span></div></aside>
 <main class="main">
@@ -104,23 +131,23 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
  <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Open the released pack, then record submission once you have applied.</p></div></div><div class="panel" id="readyStageList"></div></section>
  <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Closed &amp; archived applications</h2><p>Review past outcomes, correspondence and application files.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Application outcomes and archived history</h3><div class="actions"><select id="archiveHistoryFilter" class="sortselect" aria-label="Filter closed applications by outcome"><option value="any">All outcomes</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option><option value="otherClosed">Other closed outcomes</option></select><span class="pill" id="archivedHistoryCount"></span></div></div><div class="panel" id="archivedHistoryRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div id="otherHistoryGroup"><div class="sectionhead" style="margin-top:20px"><h3>Other history</h3><span class="pill" id="otherHistoryCount"></span></div><p class="tiny">Records awaiting confirmation of submission or recruitment progress.</p><div class="panel" id="otherHistoryRows"></div></div></section>
  <section class="view" id="view-followups">
-  <div class="sectionhead"><div><h2>Follow-up centre</h2><p>Every active application, its next action and who to contact. Changes are saved back to Application History.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
+  <div class="sectionhead"><div><h2>Follow-up centre</h2><p>Review drafts, record messages you sent and close reminders. Completed actions stay in Application History.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
   <div class="follow-summary" id="followSummary"></div>
   <div class="panel panelpad" style="margin:19px 0 16px">
    <div class="follow-toolbar">
     <div class="field"><label for="followFilter">Show follow-ups</label><select id="followFilter">
-     <option value="all">All active applications</option><option value="due">Due today / overdue</option><option value="week">Next 7 days</option><option value="missing">Needs a follow-up date</option>
+     <option value="all">All pending reminders</option><option value="due">Due today / overdue</option><option value="week">Next 7 days</option><option value="missing">Needs a follow-up date</option>
     </select></div>
     <div class="field"><label for="followSearch">Search company, role or contact</label><input type="search" id="followSearch" placeholder="Search follow-ups"/></div>
    </div>
    <div class="tiny" id="followResults" style="margin-top:13px"></div>
   </div>
   <div class="follow-cards" id="followList"><div class="empty">Your follow-ups will appear here.</div></div>
-  <p class="tiny" style="margin:18px 0 0">New applications receive a suggested follow-up seven days after application. These are planning dates, not automatically sent emails. Update any date, contact or next action in the application record.</p>
+  <p class="tiny" style="margin:18px 0 0">The first follow-up is due on day 7. The final one is due on day 14 or seven days after the first message, whichever is later. Craig approves each draft and sends it manually.</p>
  </section>
 
  <section class="view" id="view-interviews">
-  <div class="sectionhead"><div><h2>Interview centre</h2><p>Telephone screenings, video calls and face-to-face interviews. UK local time throughout. Automatic preparation checks run hourly once a date and time are saved and synced.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
+  <div class="sectionhead"><div><h2>Interview centre</h2><p>Telephone screenings, video calls and face-to-face interviews. UK local time throughout. Save the date and time to request preparation. Record each stage and review the thank-you in Follow-ups.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
   <div class="follow-summary" id="interviewSummary"></div>
   <div class="panel panelpad" style="margin:19px 0 16px">
     <div class="follow-toolbar"><div class="field"><label for="interviewTarget">Book or update an interview</label><select id="interviewTarget"><option value="">Choose an application</option></select></div><div><button type="button" class="btn primary" id="bookInterview">＋ Record interview</button></div></div>
@@ -130,7 +157,8 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
   <div class="follow-cards" id="interviewList"><div class="empty">No interview records yet.</div></div>
   <p class="tiny" style="margin:18px 0 0">Calendar shortcuts open a pre-filled Google Calendar event for you to review and save; they do not automatically send invitations or create events. Use Documents to access the application CV, cover letter and any interview preparation files.</p>
  </section>
- <section class="view" id="view-history"><div class="sectionhead"><div><h2>Active applications</h2><p>Submitted applications with an open outcome and recruitment in progress.</p></div><div class="actions"><button type="button" class="btn small" data-goto="archive">Closed &amp; archived applications</button><button class="btn small" id="addHistoryBtn">＋ Add history</button></div></div><div class="notice">Entries marked <b>Reported applied</b> are from the 15 November handover; exact dates/roles still need checking. <b>Customer.io</b> is blocked pending confirmation, not falsely labelled applied.</div><div class="panel"><div class="listhead"><strong id="historyCount"></strong><input type="search" id="historySearch" placeholder="Search active applications" style="border:1px solid var(--hair);border-radius:7px;padding:8px 10px;min-width:190px"></div><div class="historyrow head"><span>Company</span><span>Role / notes</span><span class="hide-mobile">Status</span><span class="hide-mobile">Follow-up</span><span>Action</span></div><div id="historyRows"></div></div></section>
+ <section class="view" id="view-history"><div class="sectionhead"><div><h2>Active applications</h2><p>Submitted applications with an open outcome and recruitment in progress.</p></div><div class="actions"><button type="button" class="btn small" data-goto="archive">Closed &amp; archived applications</button><button class="btn small" id="addHistoryBtn">＋ Add history</button></div></div>
+<div class="panel"><div class="listhead"><strong id="historyCount"></strong><input type="search" id="historySearch" placeholder="Search active applications" style="border:1px solid var(--hair);border-radius:7px;padding:8px 10px;min-width:190px"></div><div class="historyrow head"><span>Company</span><span>Role / notes</span><span class="hide-mobile">Status</span><span class="hide-mobile">Follow-up</span><span>Action</span></div><div id="historyRows"></div></div></section>
 
  <section class="view" id="view-documents">
   <div class="sectionhead"><div><h2>Application documents</h2><p>CVs, cover letters, screening answers and job descriptions. Private to your signed-in account, organised by vacancy.</p></div><span class="pill" id="docsCount">0 files</span></div>
@@ -436,18 +464,233 @@ function jobDocumentsAvailable(j){
 function updateJobDocumentsButton(){renderJobPack();}
 
 function card(j,i,onShortlist=false,shortlistView=false){const hold=visible(j)?preparationBlockers(j)[0]:'';const listing=safeJobUrl(j.url);const sal= j.salaryMin!=null?(j.salaryMax===j.salaryMin?money(j.salaryMin):money(j.salaryMin)+'–'+money(j.salaryMax)):'Not stated';return `<div class="job"><div><div class="jobtop">${i!=null?`<span class="rank">${i+1}</span>`:''}<span class="company">${esc(j.company)}</span>${recruitmentRouteLabel(j)}${safeJobUrl(j.url)?pill(applicationLinkLabel(j),'blue'):''}${pill(displayPackStatus(j),j.status==='Needs verification'?'warning':j.status==='Shortlisted'||j.status==='Approved for preparation'?'good':'')}${onShortlist?pill('Shortlist','blue'):''}${hold?pill(hold,'warning'):''}</div><div class="jobtitle">${listing?`<a class="joblink" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" title="Open the original job listing in a new tab">${esc(j.role)} ↗</a>`:esc(j.role)}</div><div class="meta"><span>⌖ ${esc(j.location)}</span><span>◫ ${esc(j.pattern)}</span><span>▦ ${esc(j.industry)}</span><span>◷ ${dateFmt(j.datePosted)}</span></div><div class="why"><b>Strength:</b> ${esc(j.strengths?.[0]||'Review required')}<br><b>Experience gap:</b> ${esc(careerExperienceGaps(j)[0]||'None confirmed')}</div>${j.reviewFlag?`<div class="tagline">${pill(j.reviewFlag,'warning')}</div>`:''}</div><div class="jobside"><div class="score">${esc(j.fitScore)}<small>/100</small></div><div class="pay">${sal}</div><span class="fineprint">${j.salaryVerified?'verified advertised base':'estimate / unverified · check base'}</span>${listing?`<a class="btn small" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(j.company)} job advert in a new tab">${esc(applicationLinkLabel(j))} ↗</a>`:""}${careersFallback(j)}<button class="btn small" data-open="${esc(j.id)}">Review details</button>${shortlistView?`<button type="button" class="btn small" data-dismiss-vacancy="${esc(j.id)}" aria-label="Dismiss ${esc(j.role)} at ${esc(j.company)}">Dismiss</button>`: ''}</div>${shortlistView?'':alternativeRoleNote(j)}</div>`}
-function followUpItems(){
- const records=Array.isArray(data?.history)?data.history:[];
- return records.filter(x=>inApplicationHistory(x)&&x.company&&!/^do not chase/i.test(String(x.nextAction||''))&&(!interviewBooked(x)||(x.interviewDate&&x.interviewDate<TODAY))).map(x=>{
-  const suggested=!x.followUp&&!!followUpISO(x.dateApplied);
-  const needsOutcome=interviewBooked(x)&&x.interviewDate&&x.interviewDate<TODAY;const due=x.followUp||followUpISO(x.dateApplied)||(needsOutcome?x.interviewDate:'');
-  return {...x,due,suggested,needsOutcome};
- }).sort((a,b)=>(a.due||'9999-99-99').localeCompare(b.due||'9999-99-99')||String(a.company).localeCompare(String(b.company)));
+// Calendar reminders use UK dates. Only a thank-you has an elapsed-time deadline.
+let newInterviewFor='';
+const ukClock=new Intl.DateTimeFormat('en-GB',{timeZone:'Europe/London',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+function ukParts(iso){
+ const d=new Date(iso);
+ if(!Number.isFinite(d.getTime()))return null;
+ const p=Object.fromEntries(ukClock.formatToParts(d).map(x=>[x.type,x.value]));
+ return {day:p.year+'-'+p.month+'-'+p.day,time:p.hour+':'+p.minute};
 }
+function londonDate(iso){return ukParts(iso)?.day||''}
+function lifeToday(){return londonDate(Date.now())}
+function ukInstant(day,time){
+ if(!/^\d{4}-\d\d-\d\d$/.test(day)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(time))return '';
+ // Test both GMT and BST. Non-existent wall times during the spring change are invalid.
+ for(const offset of ['+00:00','+01:00']){
+  const iso=day+'T'+time+':00'+offset,p=ukParts(iso);
+  if(p?.day===day&&p.time===time)return new Date(iso).toISOString();
+ }
+ return '';
+}
+function lifeDay(iso){
+ if(/^\d{4}-\d\d-\d\d$/.test(iso||''))return followUpISO(iso,0)===iso?iso:'';
+ return iso?londonDate(iso):'';
+}
+function lifeStage(h,task){return h.interviews?.find(s=>s.id===task.stageId)}
+function lifeLog(h,type,details={}){
+ const id=globalThis.crypto?.randomUUID?.()||Date.now()+'-'+Math.random().toString(36).slice(2);
+ const time=Math.max(Date.now(),(Date.parse(h.lifecycleLog?.at(-1)?.at)||0)+1);
+ h.lifecycleLog=[...(h.lifecycleLog||[]),{...details,id,type,at:new Date(time).toISOString()}];
+}
+function lifeLabel(t){
+ if(t.kind==='thanks')return 'Interview thank-you';
+ const name=t.kind==='decision'?'Interview follow-up':'Application follow-up';
+ return name+' · '+(t.number===2?'final':'first');
+}
+function lifeReason(h){
+ return JSON.stringify([lifeSubmitted(h)?'submitted':h.status||'',h.lastResponseAt||'',h.responseSummary||'',h.reactivatedAt||'',h.currentInterviewId||'']);
+}
+function lifeTask(h,kind,number,due,extra={}){
+ const stageId=extra.stageId||'';
+ return {id:[kind,stageId||h.dateApplied||'undated',number].join('-'),kind,stageId,number,due,context:lifeReason(h),...extra};
+}
+function lifeSubmitted(h){
+ return /^(applied|submitted|application submitted|reported applied|awaiting reply|awaiting response|no response)$/i.test(h.status||'')||(!h.status&&!!(h.dateApplied||h.isApplied));
+}
+function lifeRoutine(h,legacy=false){
+ const applied=lifeDay(h.dateApplied),sent=lifeDay(h.lastFollowUpAt);
+ const count=Math.max(sent?1:0,Number(h.followUpCount)||0);
+ if(!lifeSubmitted(h)||count>=2||h.reactivatedAt||h.lastResponseAt||String(h.responseSummary||'').trim()||/^do not chase/i.test(h.nextAction||''))return [];
+ if(count){
+  // A historical count without a sent date cannot establish a safe interval.
+  if(!sent)return [];
+  const due=[followUpISO(applied,14),followUpISO(sent,7)].sort().pop();
+  return [lifeTask(h,'application',2,due,{after:sent})];
+ }
+ // Retain explicitly agreed legacy dates. All new submissions use seven calendar days.
+ const due=(legacy&&lifeDay(h.followUp))||followUpISO(applied,7);
+ return [lifeTask(h,'application',1,due)];
+}
+// Resolve historical duplicates before calculating reminders, even if the
+// latest record has no open tasks. A dismissed sequence must stay closed.
+function lifePrimary(h){
+ const link=linkedVacancy(h)?.id||h.sourceJobId;
+ const peers=data.history.filter(r=>r.id!==h.id&&
+  ((link&&(r.sourceJobId===link||linkedVacancy(r)?.id===link))||jobMatch(r,h))&&inApplicationHistory(r));
+ if(!peers.length)return true;
+ const priority=r=>[applicationCycle(r),Number(!lifeSubmitted(r)||!!r.lastResponseAt||!!r.responseSummary),
+   Number(!!r.lifecycleLog?.length||!!r.lastFollowUpAt||!!r.followUpCount||Array.isArray(r.reminders)),verificationDate(r.editedAt)||0];
+ const mine=priority(h);
+ return !peers.some(r=>{
+  const score=priority(r),index=mine.findIndex((v,i)=>v!==score[i]);
+  return index<0?String(r.id)<String(h.id):score[index]>mine[index];
+ });
+}
+function lifeTasks(h){
+ if(!h||!inApplicationHistory(h)||!h.company||!lifePrimary(h)||/^do not chase/i.test(h.nextAction||''))return [];
+ const rows=Array.isArray(h.reminders)?h.reminders:lifeRoutine(h,true);
+ const seen=new Set();
+ return rows.filter(t=>{
+  if(!t?.id||seen.has(t.id)||t.context!==lifeReason(h))return false;
+  if(t.kind==='application'?!lifeSubmitted(h):h.status!=='Interview completed'||!lifeStage(h,t)?.completedAt)return false;
+  if(h.lifecycleLog?.some(e=>e.taskId===t.id&&e.finished))return false;
+  seen.add(t.id);return true;
+ }).sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||a.kind.localeCompare(b.kind));
+}
+function lifePlanRetire(h){
+ if(h.followUpPlan&&!h.followUpPlan.cancelled)h.followUpPlan={...h.followUpPlan,cancelled:true,ready:false};
+}
+function lifeCancel(h,reason){
+ const previous=Array.isArray(h.reminders)?h.reminders:lifeRoutine(h,true);
+ if(previous.length||h.followUp||h.followUpPlan&&!h.followUpPlan.cancelled){
+  lifeLog(h,'Reminders cancelled',{reason,tasks:previous,due:h.followUp||'',plan:h.followUpPlan||null,previousAction:h.nextAction||''});
+ }
+ if(h.followUp)h.cancelledFollowUp=h.followUp;
+ h.reminders=[];h.followUp='';lifePlanRetire(h);
+}
+function lifeSchedule(h,tasks){
+ h.reminders=tasks;
+ const routine=tasks.find(t=>t.kind!=='thanks');
+ // The original follow-up process reads this date. It never owns the thank-you.
+ h.followUp=routine?.due||'';
+}
+function startInterviewTasks(h,stage){
+ lifeCancel(h,'Interview completed');
+ if(h.followUpCount||h.lastFollowUpAt){
+  lifeLog(h,'Previous follow-ups retained',{previousSentAt:h.lastFollowUpAt||'',previousMessage:h.lastFollowUpMessage||'',count:h.followUpCount||0});
+  h.followUpCount=0;
+ }
+ const end=Date.parse(stage.completedAt);
+ if(!Number.isFinite(end))throw Error('Interview end is required');
+ const dueAt=new Date(end+86400000).toISOString();
+ const thanks=lifeTask(h,'thanks',1,londonDate(dueAt),{stageId:stage.id,dueAt});
+ const channel=stage.channel==='LinkedIn'?'LinkedIn':'Email';
+ thanks.draft={channel,...thankYouDraft(h,stage,channel)};
+ const decision=lifeTask(h,'decision',1,stage.decisionDate||followUpISO(londonDate(stage.completedAt),7),{stageId:stage.id});
+ lifeSchedule(h,[thanks,decision]);
+ h.nextAction='Review the thank-you and check for an employer decision.';
+}
+function followUpItems(){
+ const rows=[],seen=new Set();
+ for(const h of data.history){
+  for(const task of lifeTasks(h)){
+   const posting=vacancyIdentity(h.url||h.applicationUrl||h.jobUrl);
+   const identity=JSON.stringify([posting?[posting.provider,posting.key]:h.sourceJobId||h.id,task.kind]);
+   if(seen.has(identity))continue;
+   seen.add(identity);
+   rows.push({...h,due:task.due,task,nextAction:lifeLabel(task)});
+  }
+ }
+ return rows.sort((a,b)=>(a.due||'9999').localeCompare(b.due||'9999')||String(a.task.dueAt||'z').localeCompare(b.task.dueAt||'z')||a.company.localeCompare(b.company));
+}
+function lifeDeadline(t){
+ return t.dueAt?dateFmt(t.due)+' · '+ukParts(t.dueAt).time+' UK':t.due?dateFmt(t.due):'Date needed';
+}
+function lifeLate(t){return t.dueAt?Date.parse(t.dueAt)<Date.now():!!t.due&&t.due<lifeToday()}
+
+function lifePublish(h){
+ const job=linkedVacancy(h);
+ if(!job||job.archived||applicationCycle(job)>applicationCycle(h)||recordedOutcome(job)&&!recordedOutcome(h))return;
+ if(isRejectedApplication(h))recordRejection(job,true);
+ else if(!isRejectedApplication(job)){
+  job.status=h.status;job.followUp=h.followUp||'';
+  if(h.dateApplied&&!job.dateApplied)job.dateApplied=h.dateApplied;
+  if(job.dateApplied||job.isApplied)job.isApplied=!recordedOutcome(h);
+ }
+ job.editedAt=nextVacancyTimestamp(job);
+}
+function lifecycleSave(h,next){
+ const ix=h?data.history.findIndex(x=>x.id===h.id):-1;
+ if(h&&(ix<0||!sameJson(data.history[ix],h))){
+  alert('This application changed. Reopen it to review the latest record.');return false;
+ }
+ if(h&&h.id!==next.id)return false;
+ next.editedAt=nextVacancyTimestamp(next);
+ if(h)data.history[ix]=next;else data.history.push(next);
+ lifePublish(next);
+ closeModal();draw();
+ if(cloudEnabled)void cloudSynchronize();
+ if(!storageWorks&&!cloudEnabled)alert('Browser storage is unavailable. Export a backup before leaving this page.');
+ return true;
+}
+function lifeTaskEdit(h,task,draft){
+ const tasks=lifeTasks(h);
+ if(!tasks.some(t=>sameJson(task,t)))return false;
+ const next=structuredClone(h);
+ if(task.draft&&!sameJson(task.draft,draft))lifeLog(next,'Draft revised',{taskId:task.id,previousDraft:task.draft});
+ lifeSchedule(next,tasks.map(t=>t.id===task.id?{...t,draft}:t));
+ lifeLog(next,draft.approvedAt?'Draft approved':'Draft saved',{taskId:task.id,label:lifeLabel(task),stageId:task.stageId,channel:draft.channel});
+ return lifecycleSave(h,next);
+}
+function lifeAction(h,id,sentDate){
+ const tasks=lifeTasks(h),task=tasks.find(t=>t.id===id);
+ if(!task)return false;
+ const sent=sentDate!==null,stage=lifeStage(h,task),minimum=task.after?followUpISO(task.after,7):stage?.interviewDate||lifeDay(h.dateApplied);
+ if(sent&&(!sentDate||lifeDay(sentDate)!==sentDate||sentDate>lifeToday()||sentDate<minimum)){
+  alert('Record the actual date sent, from '+(minimum?dateFmt(minimum):'the application date')+' through today.');return false;
+ }
+ const next=structuredClone(h),remaining=tasks.filter(t=>t.id!==id);
+ const routine=task.kind!=='thanks';
+ const label=lifeLabel(task);
+ const plan=routine?currentFollowUpPlan({...h,due:task.due}):null;
+ const approved=lifeDraftApproved(h,task);
+ lifeLog(next,sent?'Completed':'Dismissed',{taskId:id,stageId:task.stageId,label,finished:true,due:task.due,dueAt:task.dueAt||'',
+  sentDate:sent?sentDate:'',draft:task.draft||null,approved:!!approved,plan,number:task.number,kind:task.kind,
+  previousSentAt:h.lastFollowUpAt||'',previousMessage:h.lastFollowUpMessage||''});
+ if(routine){
+  lifePlanRetire(next);
+  if(sent){
+   next.lastFollowUpAt=sentDate;
+   next.lastFollowUpMessage=approved?task.draft.body:'';
+   next.followUpCount=Math.max(Number(h.followUpCount)||0,task.kind==='application'?task.number-1:0)+1;
+   if(task.number===1){
+    const day14=task.kind==='application'?followUpISO(h.dateApplied,14):'';
+    const due=[day14,followUpISO(sentDate,7)].sort().pop();
+    remaining.push(lifeTask(next,task.kind,2,due,{after:sentDate,stageId:task.stageId}));
+   }
+  }
+ }
+ lifeSchedule(next,remaining);
+ next.nextAction=remaining.some(t=>t.kind==='thanks')?'Review the interview thank-you.':remaining.length?'Check for a reply before the next follow-up.':'Do not chase. Routine reminders closed.';
+ return lifecycleSave(h,next);
+}
+function lifeSentDialog(h,id){
+ const t=lifeTasks(h).find(t=>t.id===id);
+ if(!t)return;
+ const min=t.after?followUpISO(t.after,7):lifeStage(h,t)?.interviewDate||lifeDay(h.dateApplied);
+ const max=lifeToday();
+ if(min>max){alert('Allow seven days between follow-ups. The earliest date is '+dateFmt(min)+'.');return;}
+ $('drawerEyebrow').textContent=lifeLabel(t);$('drawerTitle').textContent=h.company;$('drawerSub').textContent=h.role||'';
+ $('drawerBody').innerHTML=`<form id="lifeCompleteForm"><p>Only record a message you have already sent. The dashboard sends nothing.</p>
+  ${lifeDraftApproved(h,t)?'':'<p class="tiny">This records a message sent independently. Any unapproved draft stays unapproved.</p>'}
+  ${field('Actual date sent','sentDate',max,'date',true,'required min="'+esc(min)+'" max="'+max+'"')}
+  <div class="modalbar"><button type="button" id="cancelLife" class="btn">Cancel</button><button class="btn primary" type="submit">Record sent date</button></div></form>`;
+ $('cancelLife').onclick=closeModal;
+ $('lifeCompleteForm').onsubmit=e=>{e.preventDefault();lifeAction(h,id,$('f-sentDate').value)};
+ $('detailBack').classList.add('show');$('f-sentDate').focus();
+}
+document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-life-history]');if(!b)return;
+ const h=data.history.find(x=>x.id===b.dataset.lifeHistory);if(!h)return;
+ if(b.dataset.lifeComplete)lifeSentDialog(h,b.dataset.lifeComplete);
+ if(b.dataset.lifeDismiss)lifeAction(h,b.dataset.lifeDismiss,null);
+});
 
 function currentFollowUpPlan(x){
  const p=x.followUpPlan;
- if(!p||typeof p!=='object'||p.forStatus!==x.status||String(p.forDue||'')!==String(x.due||'')||String(p.forResponseAt||'')!==String(x.lastResponseAt||'')||String(p.forLastSentAt||'')!==String(x.lastFollowUpAt||''))return null;
+ if(!p||typeof p!=='object'||p.cancelled||p.forStatus!==x.status||String(p.forDue||'')!==String(x.due||'')||String(p.forResponseAt||'')!==String(x.lastResponseAt||'')||String(p.forLastSentAt||'')!==String(x.lastFollowUpAt||''))return null;
  return p;
 }
 function outreachTarget(p){
@@ -476,77 +719,393 @@ async function copyInitialOutreach(button){
  if(!['connection','message','acceptedMessage','existingConnectionMessage'].includes(key))return;
  const h=data.history.find(x=>x.id===button.dataset.outreachHistory);
  const value=initialOutreachFor(h)?.plan?.[key];
- if(typeof value!=='string'||!value.trim())return;
+ if(typeof value!=='string'||!value.trim()||!inApplicationHistory(h))return;
+ if(!confirm('Craig, approve this LinkedIn draft for copying? No message will be sent.'))return;
  try{await navigator.clipboard.writeText(value);button.textContent='Copied';}
  catch(_){alert('Copy unavailable; select the message text manually.');}
 }
 
-function outreachCard(x){
- const p=currentFollowUpPlan(x);
- if(!p)return '<div class="tiny" style="margin:10px 0">Follow-up research / draft not yet prepared for this step.</div>';
- const url=outreachTarget(p),source=safeJobUrl(p.evidenceUrl),ready=!!p.body&&!!url&&p.ready===true;
- return '<div style="padding:12px;border:1px solid var(--hair);border-radius:10px;margin:12px 0"><b>'+esc(ready?'Suggested outreach · review before sending':'Research / action required')+'</b><div class="tiny" style="margin-top:4px">'+esc(p.recipient||'Contact not confirmed')+' · '+esc(p.channel||'Channel to confirm')+'</div><p style="margin:6px 0">'+esc(p.recommendation||'')+'</p><div class="tiny">'+esc(p.evidence||'')+(source?' · <a href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Evidence ↗</a>':'')+'</div>'+(p.body?'<details style="margin-top:10px" '+(ready&&x.due<=TODAY?'open':'')+'><summary style="cursor:pointer;font-weight:600">Read suggested '+esc(p.channel==='Email'?'email':'message')+'</summary>'+(p.subject?'<p><b>Subject:</b> '+esc(p.subject)+'</p>':'')+'<div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:8px">'+esc(p.body)+'</div></details>':'')+(ready?'<div class="actions" style="flex-wrap:wrap;margin-top:10px"><button class="btn small" type="button" data-copy-followup="'+esc(x.id)+'">Copy message</button><a class="btn small primary" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">'+(p.channel==='Email'?'Open email thread':'Open LinkedIn contact')+' ↗</a><button class="btn small" type="button" data-mark-followup="'+esc(x.id)+'">Mark sent</button></div>':'')+'</div>';
+// Generate locally from shareable details only. Feedback, objections and questions stay private.
+function draftLine(value){
+ return typeof value==='string'?value.trim().replace(/\s+/g,' '):'';
 }
-function nextWorkingDay(date,n){const d=new Date(date+'T12:00:00Z');if(Number.isNaN(d.getTime()))return '';while(n>0){d.setUTCDate(d.getUTCDate()+1);if(d.getUTCDay()!==0&&d.getUTCDay()!==6)n--;}return d.toISOString().slice(0,10)}
-async function copyFollowup(id){const x=followUpItems().find(h=>h.id===id),p=x&&currentFollowUpPlan(x);if(!p?.body)return;try{await navigator.clipboard.writeText(p.body);alert('Message copied. Review before sending.')}catch(_){alert('Could not copy automatically. Select the message text and copy it manually.');}}
-function markFollowup(id){
- const x=followUpItems().find(h=>h.id===id),p=x&&currentFollowUpPlan(x),h=data.history.find(h=>h.id===id);if(!p?.ready||!h)return;
- if(!confirm('Confirm you have actually sent this follow-up. No message will be sent by the dashboard.'))return;
- h.lastFollowUpAt=new Date().toISOString();h.lastFollowUpMessage=p.body;h.followUpCount=(Number(h.followUpCount)||0)+1;h.followUp=nextWorkingDay(TODAY,5);
- h.nextAction=h.followUpCount>=2?'Review manually before any further chase.':'Check for a reply before the next follow-up.';h.editedAt=h.lastFollowUpAt;draw();
+function draftGreeting(person){
+ const first=draftLine(person).split(/\s/)[0];
+ return /^[\p{L}][\p{L}’'-]*$/u.test(first)&&!/^(unknown|unverified|not|unconfirmed|hiring|contact|recruiter|panel|team|tbc|tbd|mr|ms|mrs|dr)$/i.test(first)?'Hi '+first+',':'Hello,';
 }
+function draftSentence(value){
+ const s=draftLine(value);
+ return !s||/[.!?…]$/.test(s)?s:s+'.';
+}
+function commercialApproach(topic){
+ // Suggestions for Craig to assess, never claims about past results or what the employer said.
+ if(/\b(procurement|tenders?|public sector|purchasing|legal)\b/i.test(topic))return 'I’d want to establish the buying process early and work back from the customer’s decision date.';
+ if(/\b(stakeholders?|buying group|consensus|decision.makers?)\b/i.test(topic))return 'I’d start by finding out whose support the decision needs and what each person wants to achieve.';
+ if(/\b(pricing|price|discounts?|margin|ROI|business case|budget|value)\b/i.test(topic))return 'I’d work with the buyer to put a figure on the cost of leaving the problem unresolved.';
+ if(/\b(pipeline|outbound|prospecting|new accounts?|new business)\b/i.test(topic))return 'I’d prioritise accounts where a recent change gives the buyer a reason to talk now.';
+ if(/\b(discovery|qualification|conversion|qualifying)\b/i.test(topic))return 'I’d use discovery to establish what needs to change for the customer and why it matters now.';
+ if(/\b(renewals?|retention|account growth|upsell|cross.sell)\b/i.test(topic))return 'I’d first establish what the customer has achieved so far and where they still need help.';
+ return '';
+}
+function thankYouDraft(h,stage,channel='Email'){
+ const role=draftLine(h.role),company=draftLine(h.company);
+ const topic=draftLine(stage.discussion).replace(/[.!?]+$/,'');
+ const example=draftSentence(stage.evidence);
+ const next=draftSentence(stage.nextSteps);
+ const intro='Thank you for taking the time to talk about '+(role?'the '+role+' role':'the opportunity')+(company?' at '+company:'')+'.';
+ const discussion=topic?'I’ve been thinking about '+topic+'.':'';
+ const link=example&&topic?commercialApproach(topic):'';
+ const signoff=next&&!/^(?:none|n\/?a|tbc|tbd|nothing (?:agreed|confirmed)|not (?:agreed|confirmed|discussed))\.?$/i.test(next)?next:'I look forward to hearing from you.';
+ const hello=draftGreeting(stage.interviewPerson);
+ if(channel==='LinkedIn'){
+  const thanks='thanks for speaking with me'+(role?' about the '+role+' role':'')+'.';
+  return {subject:'',body:[hello+' '+thanks, [discussion,example].filter(Boolean).join(' '),signoff,'Craig'].filter(Boolean).join('\n\n')};
+ }
+ return {subject:'Thank you'+(role?' for discussing the '+role+' role':company?' for our conversation about '+company:' for your time'),
+  body:[hello,intro,[discussion,example,link].filter(Boolean).join(' '),signoff,'Best wishes,\nCraig'].filter(Boolean).join('\n\n')};
+}
+function lifeDraftPlan(h,task){
+ if(task.kind==='thanks')return null;
+ const p=currentFollowUpPlan({...h,due:task.due});
+ return p&&!p.cancelled?p:null;
+}
+function suggestedLifeDraft(h,task,channel){
+ const stage=task.stageId?lifeStage(h,task):null;
+ if(task.kind==='thanks'&&stage)return thankYouDraft(h,stage,channel);
+ const plan=lifeDraftPlan(h,task);
+ const role=draftLine(h.role),company=draftLine(h.company);
+ const subject=channel==='Email'?(role||'Application')+(company?' at '+company:''):'';
+ if(plan?.channel===channel&&draftLine(plan.body)){
+  return {subject:channel==='Email'?draftLine(plan.subject)||subject:'',body:plan.body};
+ }
+ const job=role?'the '+role+' role':'the opportunity';
+ const hello=draftGreeting(stage?.interviewPerson||h.contact);
+ const intro=stage?'Thank you again for discussing '+job+' with me.':'I’m following up on my application for '+job+(company?' at '+company:'')+'.';
+ const line=task.number===2?'I remain interested and would appreciate any update on whether the position is still open.':stage?'Has there been any news on the next steps?':'Could you let me know whether there’s an update on the recruitment timeline?';
+ return {subject,body:[hello,intro+' '+line,channel==='Email'?'Best wishes,\nCraig':'Craig'].join('\n\n')};
+}
+// A local sign-off for copying this exact text. This has no authority to submit or release an application.
+function draftReviewKey(h,task,d){
+ const s=task.stageId?lifeStage(h,task):null;
+ const p=lifeDraftPlan(h,task);
+ return JSON.stringify([h.id,h.company,h.role,h.status,h.contact,h.contactEmail,h.lastResponseAt,h.lastFollowUpAt,
+  task.id,task.kind,task.number,task.due,task.stageId,s?.interviewPerson,s?.interviewEmail,s?.completedAt,
+  s?.discussion,s?.evidence,s?.nextSteps,p?.recipient,p?.channel,p?.targetUrl,p?.body,d.channel,d.subject,d.body]);
+}
+function lifeDraftApproved(h,task){
+ const d=task?.draft;
+ return !!(d?.approvedAt&&['Email','LinkedIn'].includes(d.channel)&&draftLine(d.body)&&d.approvalKey===draftReviewKey(h,task,d));
+}
+function draftButton(h,task){
+ const label=task.kind==='thanks'?'thank-you':'draft';
+ return '<button type="button" class="btn small" data-review-draft="'+esc(task.id)+'" data-draft-history="'+esc(h.id)+'">'+(lifeDraftApproved(h,task)?'View approved ':'Review ')+label+'</button>';
+}
+function openLifeDraft(historyId,taskId){
+ const h=data.history.find(x=>x.id===historyId);
+ const task=h&&lifeTasks(h).find(t=>t.id===taskId);
+ if(!task||!inApplicationHistory(h))return;
+ const stage=task.stageId?lifeStage(h,task):null;
+ if(task.kind==='thanks'&&!stage)return;
+ const plan=lifeDraftPlan(h,task);
+ const recipient=stage?.interviewPerson||plan?.recipient||h.contact||'Recipient to confirm';
+ const channel=[task.draft?.channel,plan?.channel,'Email'].find(v=>['Email','LinkedIn'].includes(v));
+ const d=task.draft||suggestedLifeDraft(h,task,channel);
+ const snapshot=JSON.stringify([h.editedAt,task.draft,draftReviewKey(h,task,d)]);
+ modalType='draft';activeEdit=h.id;
+ $('drawerEyebrow').textContent=task.kind==='thanks'?'INTERVIEW THANK-YOU':'FOLLOW-UP';
+ $('drawerTitle').textContent=h.company;
+ $('drawerSub').textContent=[h.role,recipient].filter(Boolean).join(' · ');
+ $('drawerBody').innerHTML=`<form id="draftEditor">
+  <p class="tiny">Check the recipient, wording and evidence. Only Craig can approve this draft. Copying it leaves the reminder open until you record the actual date sent. Nothing is sent automatically.</p>
+  ${task.kind==='thanks'&&(!draftLine(stage.discussion)||!draftLine(stage.evidence))?'<p class="tiny">The debrief is missing a discussion point or verified example. Add any relevant details you can substantiate before approving.</p>':''}
+  <div class="formgrid">${choose('Channel','draftChannel',channel,['Email','LinkedIn'],true)}
+  ${field('Subject','draftSubject',d.subject||'','text',true)}
+  ${area('Message','draftBody',d.body||'')}</div>
+  <p id="draftApprovalStatus" role="status" class="tiny"></p>
+  <div class="modalbar" style="flex-wrap:wrap">
+   <button type="button" class="btn small" id="cancelLifeDraft">Close</button>
+   <button type="submit" class="btn small" id="saveLifeDraft">Save draft</button>
+   <button type="button" class="btn small primary" id="approveLifeDraft">Approve draft as Craig</button>
+   <button type="button" class="btn small" id="copyLifeDraft" disabled>Copy message</button>
+  </div></form>`;
+ const form=$('draftEditor'),select=$('f-draftChannel'),subject=$('f-draftSubject'),body=$('f-draftBody');
+ const copy=$('copyLifeDraft'),approve=$('approveLifeDraft'),note=$('draftApprovalStatus');
+ body.style.minHeight='18em';
+ let approved=lifeDraftApproved(h,task),active=channel;
+ const versions={};
+ function updateControls(){
+  subject.closest('.field').style.display=select.value==='Email'?'':'none';
+  note.textContent=approved?'Approved by Craig for manual copying. Changes require fresh approval.':'Awaiting Craig’s review.';
+  copy.disabled=!approved;approve.disabled=approved;
+ }
+ function invalidate(){approved=false;updateControls();}
+ select.onchange=()=>{
+  versions[active]={subject:subject.value,body:body.value};active=select.value;
+  const v=versions[active]||suggestedLifeDraft(h,task,active);
+  subject.value=v.subject;body.value=v.body;invalidate();
+ };
+ body.oninput=subject.oninput=invalidate;
+ function current(){
+  const rec=data.history.find(x=>x.id===historyId);
+  const item=rec&&lifeTasks(rec).find(t=>t.id===taskId);
+  if(!item||!inApplicationHistory(rec)||snapshot!==JSON.stringify([rec.editedAt,item.draft,draftReviewKey(rec,item,d)])){
+   alert('This follow-up changed. Reopen the current reminder to review it.');closeModal();return null;
+  }
+  return {rec,item};
+ }
+ function persist(sign){
+  const open=current();if(!open)return;
+  const draft={channel:select.value,subject:select.value==='Email'?subject.value.trim():'',body:body.value.trim()};
+  if(!draft.body||(sign&&draft.channel==='Email'&&!draft.subject)){
+   note.textContent='Add a message and an email subject before approval.';return;
+  }
+  if(sign){
+   draft.approvedAt=new Date().toISOString();draft.approvalKey=draftReviewKey(open.rec,open.item,draft);
+  }
+  lifeTaskEdit(open.rec,open.item,draft);
+ }
+ form.onsubmit=e=>{e.preventDefault();persist(false);};
+ approve.onclick=()=>persist(true);
+ $('cancelLifeDraft').onclick=closeModal;
+ copy.onclick=async()=>{
+  const open=current();if(!open)return;
+  const saved=open.item.draft;
+  if(!approved||!lifeDraftApproved(open.rec,open.item)||saved.body!==body.value||saved.channel!==select.value||saved.subject!==subject.value){
+   invalidate();return;
+  }
+  try{await navigator.clipboard.writeText(saved.body);note.textContent='Copied. Send manually and record the date sent.';}
+  catch{note.textContent='Copy unavailable. Select the approved text and copy it manually.';}
+ };
+ updateControls();$('detailBack').classList.add('show');
+}
+if(typeof document!=='undefined'&&document.addEventListener)document.addEventListener('click',e=>{
+ const b=e.target.closest('[data-review-draft]');
+ if(b)openLifeDraft(b.dataset.draftHistory,b.dataset.reviewDraft);
+});
 
+function lifeTimeline(h){
+ if(!h)return '';
+ const entries=[...(h.lifecycleLog||[])].reverse();
+ if(!entries.length&&!h.lastFollowUpAt&&!h.cancelledFollowUp)return '';
+ const rows=entries.map(e=>{
+  const label=[e.type,e.label,e.outcome,e.stage,e.channel].filter(Boolean).join(' · ');
+  const details=[e.reason,e.previousSentAt&&'Previously sent '+dateFmt(lifeDay(e.previousSentAt)),e.date&&dateFmt(e.date),e.time,e.decisionDate&&'Decision '+dateFmt(e.decisionDate),
+   e.due&&'Due '+dateFmt(e.due),e.previous?.status,e.previous?.responseSummary,e.response,e.previousAction].filter(Boolean).join(' · ');
+  const message=e.draft?.body||e.plan?.body||e.previousMessage;
+  return `<li><b>${esc(label)}</b><span>${e.sentDate?'Sent '+dateFmt(e.sentDate):dateFmt(londonDate(e.at))}</span>
+   ${details?'<small>'+esc(details)+'</small>':''}
+   ${message?'<details><summary>View saved draft</summary><p class="interview-notes">'+esc(message)+'</p></details>':''}</li>`;
+ });
+ const previous=h.lastFollowUpAt&&!entries.some(e=>e.sentDate===lifeDay(h.lastFollowUpAt))?'<li>Previous follow-up · '+dateFmt(lifeDay(h.lastFollowUpAt))+'</li>':'';
+ return `<details class="life-timeline"><summary>Application activity and previous outcomes</summary>
+  <ul>${rows.join('')}${previous}${h.cancelledFollowUp?'<li>Previous reminder cancelled · '+dateFmt(lifeDay(h.cancelledFollowUp))+'</li>':''}</ul></details>`;
+}
+function lifeHistoryAction(h){
+ const t=lifeTasks(h)[0],stage=currentInterview(h);
+ const complete=stage&&!stage.completedAt&&!stage.retiredAt&&(interviewBooked(h)||h.status==='Interview completed');
+ return `<div class="actions life-actions">${complete?'<button type="button" class="btn small" data-complete-interview="'+esc(h.id)+'" data-stage-id="'+esc(stage.id)+'">Interview completed</button>':''}
+  <button type="button" class="btn small" data-new-interview="${esc(h.id)}">${complete?'Add another stage':'Record interview'}</button>
+  ${t?.kind==='thanks'?draftButton(h,t):''}</div>`;
+}
+function lifeSummary(h){
+ const pending=lifeTasks(h);
+ return pending.length?pending.map(t=>esc(lifeLabel(t))+'<br><b>'+esc(lifeDeadline(t))+'</b>').join('<br>'):'<span class="tiny">No reminders</span>';
+}
+function lifePlanInfo(h,task){
+ if(task.kind==='thanks')return '<p class="tiny">Review within 24 hours of the interview ending. Private debrief notes stay out of the draft.</p>';
+ const p=currentFollowUpPlan({...h,due:task.due});
+ if(!p)return '';
+ const source=safeJobUrl(p.evidenceUrl),url=outreachTarget(p);
+ return `<details class="life-info"><summary>Contact research and recommendation</summary>
+ <p>${esc([p.recipient,p.channel].filter(Boolean).join(' · '))}</p>
+ <p>${esc(p.recommendation)}</p><p class="tiny">${esc(p.evidence)}</p>
+ ${source?'<a class="joblink" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Evidence ↗</a>':''}
+ ${url&&lifeDraftApproved(h,task)?'<a class="joblink" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">Open contact ↗</a>':''}</details>`;
+}
 function drawFollowUps(){
  if(!$('followList'))return;
- const items=followUpItems(),weekEnd=followUpISO(TODAY,7);
- const overdue=items.filter(x=>x.due&&x.due<TODAY).length;
- const today=items.filter(x=>x.due===TODAY).length;
- const week=items.filter(x=>x.due&&x.due>TODAY&&x.due<=weekEnd).length;
- const undated=items.filter(x=>!x.due).length;
- const stats=[['Overdue',overdue,'Needs attention'],['Due today',today,"Today's check-ins"],['Next 7 days',week,'Upcoming follow-ups'],['Not scheduled',undated,'Add a follow-up date']];
- $('followSummary').innerHTML=stats.map(x=>`<div class="follow-stat"><b>${x[1]}</b><span>${esc(x[0])} · ${esc(x[2])}</span></div>`).join('');
+ const items=followUpItems(),day=lifeToday(),weekEnd=followUpISO(day,7);
+ const late=x=>lifeLate(x.task),soon=x=>x.due>day&&x.due<=weekEnd;
+ const stats=[['Overdue',items.filter(late).length],['Due today',items.filter(x=>x.due===day&&!late(x)).length],
+  ['Next 7 days',items.filter(soon).length],['Date needed',items.filter(x=>!x.due).length]];
+ $('followSummary').innerHTML=stats.map(([name,n])=>`<div class="follow-stat"><b>${n}</b><span>${esc(name)}</span></div>`).join('');
  const filter=$('followFilter').value,q=$('followSearch').value.trim().toLowerCase();
  const shown=items.filter(x=>{
-  if(filter==='due'&&!(x.due&&x.due<=TODAY))return false;
-  if(filter==='week'&&!(x.due&&x.due>TODAY&&x.due<=weekEnd))return false;
-  if(filter==='missing'&&x.due)return false;
-  return !q||[x.company,x.role,x.status,x.contact,x.nextAction,x.contactEmail].some(v=>String(v||'').toLowerCase().includes(q));
+  if(filter==='due'&&!(x.due&&x.due<=day)||filter==='week'&&!soon(x)||filter==='missing'&&x.due)return false;
+  return !q||[x.company,x.role,x.status,x.contact,x.nextAction,x.contactEmail,lifeStage(x,x.task)?.interviewPerson].some(v=>String(v||'').toLowerCase().includes(q));
  });
- $('followResults').textContent=shown.length+' of '+items.length+' active applications shown';
+ $('followResults').textContent=shown.length+' of '+items.length+' pending reminders';
  $('followList').innerHTML=shown.length?shown.map(x=>{
-  const job=data.jobs.find(j=>j.id===x.sourceJobId)||data.jobs.find(j=>companyKey(j.company)===companyKey(x.company)&&(!x.role||j.role===x.role));
-  const url=safeJobUrl(x.url||x.applicationUrl||x.jobUrl||job?.url);
-  const dateText=x.due?dateFmt(x.due):'Not set';
-  const statusText=!x.due?'Needs scheduling':x.due<TODAY?'Overdue':x.due===TODAY?'Due today':x.due<=weekEnd?'Next 7 days':'Scheduled';
+  const task=x.task,h=data.history.find(h=>h.id===x.id),stage=lifeStage(h,task);
+  const job=linkedVacancy(h),url=safeJobUrl(x.url||x.applicationUrl||x.jobUrl||job?.url);
+  const status=!x.due?'Date needed':late(x)?'Overdue':x.due===day?'Due today':soon(x)?'Next 7 days':'Scheduled';
+  const contact=stage?.interviewPerson||x.contact||'Not verified';
+  const addr=stage?.interviewEmail||(!stage&&x.contactEmail);
+  const attrs=' data-life-history="'+esc(x.id)+'"';
   return `<article class="follow-card">
-    <div class="follow-card-top"><div><h3>${esc(x.company)} ${recruitmentRouteLabel(x)}</h3><div class="follow-meta">${esc(x.role||'Role not recorded')}</div></div>${pill(statusText,x.due&&x.due<=TODAY?'warning':'')}</div>
-    <div class="follow-detail">
-      <span class="tag">Stage</span><b>${esc(x.status||'Unknown')}</b>
-      <span class="tag">Applied</span><span>${dateFmt(x.dateApplied)}</span>
-      <span class="tag">Follow-up</span><span><b>${dateText}</b>${x.suggested?' · Suggested 7-day check':''}</span>
-      <span class="tag">Contact</span><span>${esc(x.contact||'Not verified')}${x.contactEmail?' · '+esc(x.contactEmail):''}</span>
-      <span class="tag">Next action</span><span>${esc(x.nextAction||'Review application and decide on a follow-up action')}</span>
-    </div>
-    ${recruitmentRouteNote(x)?'<p class="tiny" style="margin:10px 0"><b>Agency relationship:</b> '+esc(recruitmentRouteNote(x))+'</p>':''}
-    ${applicationOutreachCard(x)}
-    ${x.needsOutcome?'<div class="tiny" style="margin:10px 0">Past interview: record outcome before any outreach.</div>':outreachCard(x)}
-    <div class="follow-card-actions">
-      <button type="button" class="btn small primary" data-history="${esc(x.id)}">Update follow-up</button>
-      ${url?`<a class="btn small" href="${esc(url)}" target="_blank" rel="noopener noreferrer">View job ↗</a>`:''}
-    </div>
-   </article>`;
- }).join(''):'<div class="panel panelpad">No follow-ups match these filters.</div>';
+   <div class="follow-card-top"><div><h3>${esc(x.company)} ${recruitmentRouteLabel(x)}</h3><div class="follow-meta">${esc(x.role||'Role not recorded')}</div></div>${pill(status,x.due&&x.due<=day?'warning':'')}</div>
+   <div class="life-heading">${esc(lifeLabel(task))}</div>
+   <div class="follow-detail">
+    <span class="tag">Due</span><b>${esc(lifeDeadline(task))}</b>
+    <span class="tag">${stage?'Interview':'Applied'}</span><span>${dateFmt(stage?.interviewDate||x.dateApplied)} ${esc(stage?.interviewStage||'')}</span>
+    ${task.after?'<span class="tag">First sent</span><span>'+dateFmt(task.after)+'</span>':''}
+    <span class="tag">Contact</span><span>${esc(contact)}${addr?' · '+esc(addr):''}</span>
+   </div>
+   ${recruitmentRouteNote(x)?'<p class="tiny">'+esc(recruitmentRouteNote(x))+'</p>':''}
+   ${lifePlanInfo(h,task)}
+   <div class="follow-card-actions">
+    ${draftButton(h,task)}
+    <button type="button" class="btn primary small"${attrs} data-life-complete="${esc(task.id)}">Completed</button>
+    <button type="button" class="btn small"${attrs} data-life-dismiss="${esc(task.id)}">Dismiss</button>
+   </div>
+   <div class="life-links"><button type="button" class="btn small" data-history="${esc(x.id)}">Record response</button>
+    ${url?'<a class="joblink" href="'+esc(url)+'" target="_blank" rel="noopener noreferrer">View job ↗</a>':''}
+    <span class="tiny">${task.kind==='thanks'?'Dismiss closes only this thank-you.':'Dismiss ends this sequence.'}</span>
+   </div>
+  </article>`;
+ }).join(''):'<div class="panel panelpad">No pending reminders match this view.</div>';
 }
-function interviewBooked(x){return ['Screening booked','Interview scheduled','Interview','Final interview'].includes(x.status)}
-function interviewClosed(x){return ['Interview completed','Rejected','Withdrawn','Hired','Offer','Do not show'].includes(x.status)}
+function lifeHistoryChange(current,next,forceNew){
+ const submitted=!current||!lifeSubmitted(current)&&lifeSubmitted(next)&&!current.dateApplied;
+ const responseChanged=!!(next.lastResponseAt&&next.lastResponseAt!==current?.lastResponseAt||
+  next.responseSummary?.trim()&&next.responseSummary.trim()!==(current?.responseSummary||'').trim());
+ const progressing=current&&next.status!==current.status&&!submitted&&!(lifeSubmitted(current)&&lifeSubmitted(next));
+ if(current&&!Array.isArray(current.reminders)&&lifeTasks(current).length)next.reminders=lifeTasks(current);
+ if(current){
+  if(responseChanged||next.responseSummary!==current.responseSummary||next.lastResponseAt!==current.lastResponseAt){
+   if(responseChanged||current.responseSummary||current.lastResponseAt)
+    lifeLog(next,responseChanged?'Response recorded':'Correspondence updated',{previous:{responseSummary:current.responseSummary,lastResponseAt:current.lastResponseAt},response:next.responseSummary,date:next.lastResponseAt});
+  }
+  if(next.status!==current.status)lifeLog(next,'Status changed',{previous:{status:current.status},outcome:next.status});
+ }
+ if(interviewBooked(next)&&next.nextAction===current?.nextAction)next.nextAction='';
+ if(responseChanged||progressing||recordedOutcome(next)||/^do not chase/i.test(next.nextAction||'')){
+  lifeCancel(next,responseChanged?'Employer response recorded':'Application moved to '+next.status);
+  if(current&&next.nextAction===current.nextAction&&!/^do not chase/i.test(next.nextAction||''))next.nextAction='';
+  if(responseChanged&&!next.nextAction&&!interviewBooked(next))next.nextAction='Review the employer response.';
+ }else if(submitted||current?.dateApplied!==next.dateApplied&&!current?.lastFollowUpAt&&!current?.reactivatedAt&&current?.reminders?.length!==0){
+  lifeSchedule(next,lifeRoutine(next));
+ }
+ if(!prepareInterviewEdit(current,next,forceNew))return false;
+ if(isRejectedApplication(current)||isRejectedApplication(next))recordRejection(next,false);
+ if(current?.followUp&&next.followUp!==current.followUp)lifePlanRetire(next);
+ return true;
+}
+function lifeCheckQueue(workspace){
+ for(const h of workspace.history){
+  if(h.archived||!Array.isArray(h.reminders)||!h.reminders.length)continue;
+  const job=linkedVacancy(h,workspace);
+  const changed=h.reminders.some(t=>t?.context!==lifeReason(h));
+  if(h.archived||recordedOutcome(h)||job?.archived||recordedOutcome(job)||changed||/^do not chase/i.test(h.nextAction||'')){
+   lifeCancel(h,'Application or response changed');
+   if(job&&!job.archived)job.followUp='';
+  }
+ }
+}
+
+function interviewBooked(x){return ['Screening booked','Interview scheduled','Interview','Final interview','Interviewing'].includes(x?.status)}
+function interviewClosed(x){return ['Interview completed','Rejected','Withdrawn','Hired','Offer','Do not show'].includes(x?.status)}
+// Keep one current, automation-compatible booking alongside the immutable prior stages.
+const interviewFieldNames=['interviewStage','interviewFormat','interviewDate','interviewTime','interviewDuration','interviewPerson','interviewEmail','interviewLocation','interviewPrep','interviewNotes','interviewOutcome'];
+function bookingFields(h){
+ return Object.fromEntries(interviewFieldNames.map(key=>[key,h?.[key]??'']));
+}
+function interviewStages(h){
+ if(!h)return [];
+ if(Array.isArray(h.interviews)&&h.interviews.length){
+  return h.interviews.map(s=>{
+   // A pre-existing preparation workflow may append notes to the flat record.
+   if(s.id!==h.currentInterviewId||s.completedAt||s.retiredAt||!h.interviewPrep||
+      h.interviewDate!==s.interviewDate||h.interviewTime!==s.interviewTime||h.interviewStage!==s.interviewStage)return s;
+   return {...s,interviewPrep:h.interviewPrep};
+  });
+ }
+ if(!interviewBooked(h)&&h.status!=='Interview completed'&&!interviewFieldNames.some(k=>k!=='interviewDuration'&&h[k]))return [];
+ return [{...bookingFields(h),id:'legacy-'+h.id,status:h.status,bookingStatus:h.status,editedAt:h.editedAt||''}];
+}
+function currentInterview(h,stages=interviewStages(h)){
+ if(!h)return null;
+ return (h.currentInterviewId===undefined?stages.at(-1):stages.find(s=>s.id===h.currentInterviewId))||null;
+}
+function retireInterview(next,reason){
+ const stages=interviewStages(next),current=currentInterview(next,stages);
+ if(!stages.length)return;
+ const at=nextVacancyTimestamp(current);
+ next.interviews=stages.map(s=>s===current&&!s.completedAt&&!s.retiredAt?
+  {...s,retiredAt:at,retiredReason:reason,editedAt:at,preparationStatus:'closed'}:s);
+ next.currentInterviewId='';
+}
+function prepareInterviewEdit(h,next,forceNew=false){
+ const stages=interviewStages(h),old=currentInterview(h,stages);
+ const oldOpen=old&&!old.retiredAt&&!old.completedAt&&interviewBooked(h);
+ const booking=interviewBooked(next);
+ if(!booking){
+  if(next.status==='Interview completed'&&!old?.completedAt&&h?.status!=='Interview completed'){
+   alert('Use Interview completed in the Interviews centre to record the discussion and next steps.');return false;
+  }
+  if(stages.length){
+   next.interviews=stages;
+   next.currentInterviewId=old?.id||'';
+   if(oldOpen||next.status!==h.status)retireInterview(next,'Application status changed');
+   // Ordinary History edits cannot rewrite an earlier interview.
+   Object.assign(next,bookingFields(h));
+  }
+  return true;
+ }
+ if(next.interviewDate&&next.interviewTime&&!ukInstant(next.interviewDate,next.interviewTime)){
+  alert('Check that the interview date and time exist in UK local time.');return false;
+ }
+ const creating=forceNew||!oldOpen;
+ if(creating&&next.interviewDate&&next.interviewTime&&stages.some(s=>!s.retiredAt&&
+    s.interviewDate===next.interviewDate&&s.interviewTime===next.interviewTime)){
+  alert('This interview time is already recorded. Update the existing booking or choose a different time.');return false;
+ }
+ if(creating&&h&&!forceNew&&stages.length){
+  // Starting another stage from the general status selector must not carry over a private debrief.
+  for(const k of interviewFieldNames)if(k!=='interviewDuration'&&next[k]===h[k])next[k]='';
+ }
+ const at=nextVacancyTimestamp(old);
+ const changed=creating||['interviewDate','interviewTime','interviewStage','interviewFormat','interviewLocation','interviewPerson'].some(k=>(old[k]||'')!==(next[k]||''));
+ if(!creating&&changed&&old.interviewPrep===next.interviewPrep&&String(old.interviewPrep||'').startsWith('INTERVIEW PREPARATION | '))next.interviewPrep='';
+ const stage={...(creating?{}:old),...bookingFields(next),status:next.status,bookingStatus:next.status,editedAt:at};
+ if(creating){
+  stage.id=globalThis.crypto?.randomUUID?.()||'stage-'+Date.now()+'-'+Math.random().toString(36).slice(2);
+  stage.createdAt=at;
+ }else if(changed){
+  stage.priorBookings=[...(old.priorBookings||[]),{...bookingFields(old),status:old.status,editedAt:old.editedAt}];
+ }
+ if(changed){
+  lifeCancel(next,'Interview booked');
+  const ready=!!(stage.interviewDate&&stage.interviewTime);
+  next.nextAction=ready?'Prepare for the interview.':'Confirm the interview date and time.';
+  stage.preparationStatus=ready?'requested':'awaiting date and time';
+  stage.prepRequestedAt=ready?at:'';
+  lifeLog(next,creating?'Interview booked':'Interview updated',{stageId:stage.id,stage:stage.interviewStage,date:stage.interviewDate,time:stage.interviewTime,preparation:stage.preparationStatus});
+ }
+ if(creating){
+  const copy={...h,interviews:stages};
+  if(old)retireInterview(copy,'New interview stage');
+  next.interviews=[...copy.interviews,stage];
+ }else next.interviews=stages.map(s=>s===old?stage:s);
+ next.currentInterviewId=stage.id;
+ return true;
+}
 function interviewItems(){
- const records=Array.isArray(data?.history)?data.history:[];
- return records.filter(x=>x&&!x.archived&&x.company&&(interviewBooked(x)||x.status==='Interview completed'||x.interviewDate||x.interviewStage||x.interviewOutcome)).map(x=>{
-  const date=/^\d{4}-\d{2}-\d{2}$/.test(x.interviewDate||'')?x.interviewDate:'';
-  const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(x.interviewTime||'')?x.interviewTime:'';
-  const closed=interviewClosed(x)||historyGroup(x)==='closed';
-  return {...x,eventDate:date,eventTime:time,isPast:closed||!!(date&&date<TODAY),needsTime:!date||!time};
- }).sort((a,b)=>Number(a.isPast)-Number(b.isPast)||(a.eventDate||'9999').localeCompare(b.eventDate||'9999')||(a.eventTime||'99:99').localeCompare(b.eventTime||'99:99')||a.company.localeCompare(b.company));
+ const records=Array.isArray(data?.history)?data.history:[],today=lifeToday();
+ return records.filter(h=>h&&h.company).flatMap(h=>{
+  const stages=interviewStages(h),latest=currentInterview(h,stages);
+  const active=inApplicationHistory(h);
+  return stages.map(s=>{
+   const x={...h,...s,id:h.id,stageId:s.id,prepKey:JSON.stringify([h.id,s.id])};
+   const date=/^\d{4}-\d{2}-\d{2}$/.test(x.interviewDate||'')?x.interviewDate:'';
+   const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(x.interviewTime||'')?x.interviewTime:'';
+   const current=s===latest&&active&&!s.retiredAt;
+   const canComplete=current&&!s.completedAt&&(interviewBooked(h)||h.status==='Interview completed');
+   const canEdit=canComplete&&interviewBooked(h);
+   return {...x,eventDate:date,eventTime:time,canComplete,canEdit,canBook:current&&!canComplete,
+    isPast:!canComplete||h.status==='Interview completed',needsOutcome:canComplete&&!!date&&date<today,needsTime:!date||!time};
+  });
+ }).sort((a,b)=>Number(a.isPast)-Number(b.isPast)||(a.isPast?-1:1)*((a.eventDate||'9999').localeCompare(b.eventDate||'9999')||(a.eventTime||'99:99').localeCompare(b.eventTime||'99:99'))||a.company.localeCompare(b.company));
 }
 function interviewCalendarUrl(x){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(x.eventDate||'')||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x.eventTime||''))return '';
@@ -560,19 +1119,19 @@ function interviewCalendarUrl(x){
  return 'https://calendar.google.com/calendar/render?'+params.map(([k,v])=>encodeURIComponent(k)+'='+encodeURIComponent(v)).join('&');
 }
 function interviewPrepFiles(x){
- const stage=String(x.interviewStage||x.status||'Interview').replace(/[^a-zA-Z0-9]+/g,' ').trim();
+ const stage=String(x.interviewStage||x.bookingStatus||x.status||'Interview').replace(/[^a-zA-Z0-9]+/g,' ').trim();
  const prefix='Interview Prep '+x.eventDate+' '+String(x.eventTime||'').replace(':','')+' '+stage+' - ';
  const target=x.sourceJobId&&data.jobs.some(j=>j.id===x.sourceJobId)?'job:'+x.sourceJobId:'history:'+x.id;
  return documentRecords.filter(d=>d.job_id===target&&d.original_name.startsWith(prefix));
 }
 
 function savedInterviewPrep(x){
- const marker='INTERVIEW PREPARATION | '+x.eventDate+' '+x.eventTime+' | '+(x.interviewStage||x.status||'Interview');
+ const marker='INTERVIEW PREPARATION | '+x.eventDate+' '+x.eventTime+' | '+(x.interviewStage||x.bookingStatus||x.status||'Interview');
  const value=String(x.interviewPrep||'');
  return value.startsWith(marker+'\n')?value:'';
 }
 function prepFilename(x){
- return 'Interview Prep '+x.eventDate+' '+x.eventTime.replace(':','')+' '+String(x.interviewStage||x.status||'Interview').replace(/[^a-zA-Z0-9]+/g,' ').trim()+' - '+String(x.company).replace(/[\\/:*?"<>|]/g,'_');
+ return 'Interview Prep '+x.eventDate+' '+x.eventTime.replace(':','')+' '+String(x.interviewStage||x.bookingStatus||x.status||'Interview').replace(/[^a-zA-Z0-9]+/g,' ').trim()+' - '+String(x.company).replace(/[\\/:*?"<>|]/g,'_');
 }
 function xmlPrep(s){return String(s).replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');}
 function prepZip(files){
@@ -601,7 +1160,7 @@ function prepWordParts(text){
  ]);
 }
 function exportSavedPrep(id,format){
- const x=interviewItems().find(r=>r.id===id);if(!x)return;
+ const x=interviewItems().find(r=>r.prepKey===id||r.id===id);if(!x)return;
  const content=savedInterviewPrep(x);if(!content){alert('No preparation saved for this interview date and stage.');return;}
  if(format==='word'){
   const blob=new Blob(prepWordParts(content),{type:'application/vnd.openxmlformats-officedocument.wordprocessingml.document'});
@@ -616,8 +1175,8 @@ function exportSavedPrep(id,format){
 
 function drawInterviews(){
  if(!$('interviewList'))return;
- const items=interviewItems(),active=items.filter(x=>!x.isPast),past=items.filter(x=>x.isPast);
- const scheduled=active.filter(x=>!x.needsTime),today=scheduled.filter(x=>x.eventDate===TODAY),week=scheduled.filter(x=>x.eventDate>TODAY&&x.eventDate<=followUpISO(TODAY,7));
+ const nowDay=lifeToday(),items=interviewItems(),active=items.filter(x=>!x.isPast),past=items.filter(x=>x.isPast);
+ const scheduled=active.filter(x=>!x.needsTime),today=scheduled.filter(x=>x.eventDate===nowDay),week=scheduled.filter(x=>x.eventDate>nowDay&&x.eventDate<=followUpISO(nowDay,7));
  $('interviewSummary').innerHTML=[['Today',today.length],['Next 7 days',week.length],['Needs date / time',active.filter(x=>x.needsTime).length],['Past / completed',past.length]].map(x=>`<div class="follow-stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
  const previous=$('interviewTarget').value;
  const targets=data.history.filter(x=>inApplicationHistory(x)&&x.company).sort((a,b)=>a.company.localeCompare(b.company));
@@ -630,27 +1189,139 @@ function drawInterviews(){
   const cal=interviewCalendarUrl(x),link=safeJobUrl(x.interviewLocation);
   const prep=interviewPrepFiles(x),pdf=prep.find(d=>/\.pdf$/i.test(d.original_name)),word=prep.find(d=>/\.docx$/i.test(d.original_name));
   const savedPrep=savedInterviewPrep(x);
-  const prepState=!cloudUser?'Sign in to check preparation files':pdf&&word?'Preparation pack ready':savedPrep?'Preparation ready · export below':documentLoadError?'Could not check preparation files':documentsLoading?'Checking preparation files…':x.isPast?'No complete pack recorded':x.needsTime?'Enter date and time to trigger preparation':'Awaiting automatic preparation';
+  const prepState=pdf||word?'Preparation files available':savedPrep?'Preparation ready · export below':documentLoadError?'Could not check preparation files':documentsLoading?'Checking preparation files…':x.isPast||x.needsOutcome?'No preparation saved':x.needsTime?'Enter date and time to request preparation':!cloudUser?'Sign in to sync and check preparation files':'Queued for supervised preparation';
   const docAttr=x.sourceJobId&&data.jobs.some(j=>j.id===x.sourceJobId)?'data-open-docs="'+esc(x.sourceJobId)+'"':'data-open-docs-history="'+esc(x.id)+'"';
-  const label=x.isPast?'Past / completed':x.needsTime?'Date / time needed':x.eventDate===TODAY?'Today':'Booked';
+  const label=x.completedAt?'Completed':x.retiredAt?'Previous stage':x.needsOutcome?'Outcome needed':x.isPast?'Past / completed':x.needsTime?'Date / time needed':x.eventDate===nowDay?'Today':'Booked';
   return `<article class="follow-card"><div class="follow-card-top"><div><h3>${esc(x.company)}</h3><div class="follow-meta">${esc(x.role||'Role not recorded')}</div></div>${pill(label,x.needsTime&&!x.isPast?'warning':x.isPast?'':'good')}</div>
   <div class="interview-date">${x.eventDate?dateFmt(x.eventDate):'Date not set'}${x.eventTime?' · '+esc(x.eventTime):''}</div>
   <div class="interview-event-meta">${esc(x.interviewStage||(x.status==='Screening booked'?'Telephone / recruiter screening':x.status))} · ${esc(x.interviewFormat||'Format not recorded')}${x.interviewDuration?' · '+esc(x.interviewDuration)+' mins':''}</div>
-  <div class="follow-detail"><span class="tag">Interviewer</span><span>${esc(x.interviewPerson||x.contact||'Not recorded')}${x.interviewEmail?' · '+esc(x.interviewEmail):''}</span><span class="tag">Meeting / phone</span><span class="interview-notes">${link?`<a class="joblink" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open meeting ↗</a>`:esc(x.interviewLocation||'Not recorded')}</span><span class="tag">Preparation</span><span class="interview-notes"><b>${esc(prepState)}</b>${x.interviewPrep&&!savedPrep?' · '+esc(x.interviewPrep.slice(0,200)):''}</span><span class="tag">Outcome / notes</span><span class="interview-notes">${esc(x.interviewOutcome||x.interviewNotes||'Not recorded')}</span></div>
-  ${savedPrep?`<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:600">Read interview preparation</summary><div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;padding:14px;border:1px solid var(--hair);border-radius:8px;line-height:1.6">${esc(savedPrep)}</div></details>`:''}<div class="follow-card-actions"><button type="button" class="btn small primary" data-edit-interview="${esc(x.id)}">Update interview</button>${pdf?`<button type="button" class="btn small primary" data-doc-download="${esc(pdf.id)}">↓ Prep PDF</button>`:''}${word?`<button type="button" class="btn small" data-doc-download="${esc(word.id)}">↓ Prep Word</button>`:''}${savedPrep&&!pdf?`<button class="btn small primary" type="button" data-prep-print="${esc(x.id)}">Print / save PDF</button>`:''}${savedPrep&&!word?`<button class="btn small" type="button" data-prep-word="${esc(x.id)}">↓ Prep Word</button>`:''}${cal&&!x.isPast?`<a class="btn small" href="${esc(cal)}" target="_blank" rel="noopener noreferrer">Add to Google Calendar ↗</a>`:''}<button class="btn small" type="button" ${docAttr}>Documents</button>${link&&!x.isPast?`<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Join meeting ↗</a>`:''}</div></article>`;
+  <div class="follow-detail"><span class="tag">Interviewer</span><span>${esc(x.interviewPerson||x.contact||'Not recorded')}${x.interviewEmail?' · '+esc(x.interviewEmail):''}</span><span class="tag">Meeting / phone</span><span class="interview-notes">${link?`<a class="joblink" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open meeting ↗</a>`:esc(x.interviewLocation||'Not recorded')}</span><span class="tag">Preparation</span><span class="interview-notes"><b>${esc(prepState)}</b>${x.interviewPrep&&!savedPrep?' · '+esc(x.interviewPrep.slice(0,200)):''}</span><span class="tag">Outcome / notes</span><span class="interview-notes">${esc([x.interviewOutcome,x.interviewNotes].filter(Boolean).join('\n')||'Not recorded')}</span></div>
+  ${stageDebrief(x)}
+  ${savedPrep?`<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:600">Read interview preparation</summary><div style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:10px;padding:14px;border:1px solid var(--hair);border-radius:8px;line-height:1.6">${esc(savedPrep)}</div></details>`:''}<div class="follow-card-actions">${stageControls(x)}${pdf?`<button type="button" class="btn small primary" data-doc-download="${esc(pdf.id)}">↓ Prep PDF</button>`:''}${word?`<button type="button" class="btn small" data-doc-download="${esc(word.id)}">↓ Prep Word</button>`:''}${savedPrep&&!pdf?`<button class="btn small primary" type="button" data-prep-print="${esc(x.prepKey)}">Print / save PDF</button>`:''}${savedPrep&&!word?`<button class="btn small" type="button" data-prep-word="${esc(x.prepKey)}">↓ Prep Word</button>`:''}${cal&&!x.isPast&&!x.needsOutcome?`<a class="btn small" href="${esc(cal)}" target="_blank" rel="noopener noreferrer">Add to Google Calendar ↗</a>`:''}<button class="btn small" type="button" ${docAttr}>Documents</button>${link&&!x.isPast&&!x.needsOutcome?`<a class="btn small" href="${esc(link)}" target="_blank" rel="noopener noreferrer">Join meeting ↗</a>`:''}</div></article>`;
  }).join(''):'<div class="panel panelpad">No interviews match this view. Choose an application above to record a booked call.</div>';
 }
-function editInterview(id){
- if(!id)return;
- const record=data.history.find(x=>x.id===id);if(!record)return;
- openHistory(id);
- if(!interviewBooked(record)&&record.status!=='Interview completed'&&$('f-status'))$('f-status').value='Interview scheduled';
- const el=$('interviewFields');if(el)el.scrollIntoView({block:'start',behavior:'smooth'});
+function stageDebrief(x){
+ if(!x.completedAt)return '';
+ const rows=[['Finished',new Date(x.completedAt).toLocaleString('en-GB',{timeZone:'Europe/London',dateStyle:'medium',timeStyle:'short'})+' UK'],
+  ['Feedback',x.feedback],['Questions',x.questions],['Objections',x.objections],['Commercial discussion',x.discussion],
+  ['Verified example',x.evidence],['Next steps',x.nextSteps],['Decision date',x.decisionDate?dateFmt(x.decisionDate):'Not agreed']];
+ return '<details style="margin:12px 0"><summary style="cursor:pointer;font-weight:600">Interview notes and next steps</summary><div class="follow-detail">'+rows.filter(([,value])=>value).map(([label,value])=>'<span class="tag">'+esc(label)+'</span><span class="interview-notes">'+esc(value)+'</span>').join('')+'</div></details>';
 }
-function drawOverview(){const a=groupCompanyRoles(data.jobs.filter(visible));const short=automaticShortlist();const ready=a.filter(eligible);const needs=a.filter(x=>verif(x));const metrics=[['Tracked employers',a.length,'One primary vacancy per employer'],['Salary eligible',ready.length,'Guaranteed base minimum met'],['Shortlist',short.length,'Up to five researched vacancies'],['Checks needed',needs.length,'Verify before proceeding'],['Follow-ups',followUpItems().filter(x=>x.due&&x.due<=followUpISO(TODAY,7)).length,'Due or coming up in 7 days'],['Interviews',interviewItems().filter(x=>!x.isPast).length,'Booked or awaiting details']];const approved=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Approved for preparation');const waiting=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Awaiting document upload');$('approvalCount').textContent=approved.length+' approved · '+waiting.length+' need files';const awaitingCards=waiting.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)}</div><span class="tiny">Waiting for Sophie’s document handoff</span></div><button type="button" class="btn small primary" data-open-docs="${esc(x.id)}">Open pack</button></div>`);const prepCards=approved.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)} · ${esc(x.location||'Location not recorded')}</div><span class="tiny">Approved for Sophie’s manual preparation</span></div><button type="button" class="btn small primary" data-open="${esc(x.id)}">Open role</button></div>`);$('approvedQueue').innerHTML=[...awaitingCards,...prepCards].join('')||'No applications currently waiting for preparation or document uploads.';$('metrics').innerHTML=metrics.map((x,i)=>`<button type="button" class="metric" data-metric="${i}" style="cursor:pointer;text-align:left;font:inherit;width:100%;color:inherit"><label>${x[0]}</label><div class="num">${x[1]}</div><div class="sub">${x[2]}</div></button>`).join('');$('overviewJobs').innerHTML=short.map((j,i)=>card(j,i,true)).join('')||'<div class="empty">No roles currently qualify for the shortlist.</div>';const upcoming=followUpItems();
+function stageControls(x){
+ const button=(action,label,primary=false)=>'<button type="button" class="btn small'+(primary?' primary':'')+'" data-'+action+'="'+esc(x.id)+'" data-stage-id="'+esc(x.stageId)+'">'+label+'</button>';
+ return (x.canComplete?button('complete-interview','Interview completed',true):'')+
+  (x.canEdit?button('edit-interview','Update interview'):'')+
+  (x.canBook?button('new-interview','Record next interview',true):'');
+}
+function guardCompletedStage(h){
+ const status=$('f-status');
+ if(status?.options)for(const option of status.options){
+  if(option.value==='Interview completed'&&h?.status!=='Interview completed')option.disabled=true;
+ }
+ if(!h||interviewBooked(h)||!interviewStages(h).length)return;
+ for(const key of interviewFieldNames){const input=$('f-'+key);if(input)input.disabled=true}
+ const hint=$('interviewFields')?.querySelector?.('p');
+ if(hint)hint.textContent='The previous stage is saved. Use Record interview for a new invitation.';
+ if(status?.options)for(const option of status.options){
+  if(interviewBooked({status:option.value}))option.disabled=true;
+ }
+}
+function editInterview(id,asNew=false){
+ const h=data.history.find(x=>x.id===id);
+ if(!h||!inApplicationHistory(h))return;
+ openHistory(id);
+ const fresh=asNew||!interviewBooked(h);
+ newInterviewFor=fresh?id:'';
+ if(fresh){
+  const status=$('f-status');
+  for(const option of status.options)if(interviewBooked({status:option.value}))option.disabled=false;
+  status.value='Interview scheduled';
+  for(const key of interviewFieldNames){
+   const input=$('f-'+key);
+   input.disabled=false;
+   input.value=key==='interviewDuration'?'30':'';
+  }
+  $('drawerSub').textContent='Record a new invitation. Earlier stages and their notes stay in History.';
+  const hint=$('interviewFields')?.querySelector('p');
+  if(hint)hint.textContent='Use UK local time. Saving a date and time queues this stage for supervised preparation.';
+ }
+ $('interviewFields')?.scrollIntoView({block:'start',behavior:'smooth'});
+}
+function interviewUKClock(value){
+ return new Date(value).toLocaleTimeString('en-GB',{timeZone:'Europe/London',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
+}
+function openInterviewCompletion(id,expectedStage=''){
+ const h=data.history.find(x=>x.id===id);
+ if(!h||!inApplicationHistory(h)||!(interviewBooked(h)||h.status==='Interview completed'))return;
+ const stage=currentInterview(h);
+ if(!stage||stage.completedAt||stage.retiredAt||(expectedStage&&stage.id!==expectedStage))return;
+ const stamp=h.editedAt;
+ const booked=stage.interviewDate&&stage.interviewTime?ukInstant(stage.interviewDate,stage.interviewTime):'';
+ const projected=booked?Date.parse(booked)+(Number(stage.interviewDuration)||30)*60000:NaN;
+ const estimated=Number.isFinite(projected)&&projected<=Date.now()?new Date(projected).toISOString():'';
+ const endDate=estimated?londonDate(estimated):stage.interviewDate||lifeToday();
+ const endTime=estimated?interviewUKClock(estimated):endDate===lifeToday()?interviewUKClock(Date.now()):'';
+ modalType='interview';activeEdit=id;
+ $('drawerEyebrow').textContent='INTERVIEW COMPLETED';
+ $('drawerTitle').textContent=h.company;
+ $('drawerSub').textContent=[h.role,stage.interviewStage,stage.interviewPerson].filter(Boolean).join(' · ');
+ $('drawerBody').innerHTML=`<form id="interviewCompleteForm"><div class="formgrid">
+ <p class="tiny wide">Confirm when the conversation actually ended, in UK time. The thank-you is due within 24 hours of that time.</p>
+ ${field('Actual end date','endDate',endDate,'date',false,'required max="'+lifeToday()+'"')}
+ ${field('Actual end time (UK)','endTime',endTime,'time',false,'required')}
+ ${field('Agreed decision date, if any','decisionDate','','date',true)}
+ <p class="tiny wide">Leave the decision date blank to follow up seven days after the interview.</p>
+ <div class="interview-form-heading"><h3>Private interview notes</h3><p class="tiny">These notes stay out of the message.</p></div>
+ ${area('Feedback received','feedback','')}${area('Questions asked','questions','')}${area('Concerns or objections','objections','')}
+ <div class="interview-form-heading"><h3>Points for the thank-you draft</h3><p class="tiny">Use only what was discussed and a relevant example you can verify. Leave anything uncertain blank. Craig reviews the draft before use.</p></div>
+ ${area('Commercial discussion topic','discussion','')}${area('Relevant verified example in your own words','evidence','')}${area('Agreed next steps, phrased for the interviewer','nextSteps','')}
+ </div><div class="modalbar"><button class="btn" type="button" id="cancelInterviewCompletion">Cancel</button><button class="btn primary" type="submit">Save interview and draft</button></div></form>`;
+ $('f-discussion').placeholder='For example, reducing delays between discovery and procurement';
+ $('f-evidence').placeholder='A first-person sentence explaining how you addressed a similar issue.';
+ $('f-nextSteps').placeholder='A sentence describing only what you agreed to do next.';
+ $('cancelInterviewCompletion').onclick=closeModal;
+ const syncMin=()=>{$('f-decisionDate').min=$('f-endDate').value};
+ $('f-endDate').oninput=syncMin;syncMin();
+ $('interviewCompleteForm').onsubmit=e=>{
+  e.preventDefault();
+  const record=data.history.find(x=>x.id===id),stages=interviewStages(record),current=currentInterview(record,stages);
+  if(!record||!inApplicationHistory(record)||record.editedAt!==stamp||record.status!==h.status||
+     !current||current.id!==stage.id||current.completedAt||current.retiredAt){
+   alert('This application has changed. Reopen the interview before saving.');return;
+  }
+  const f=new FormData(e.target);
+  const date=f.get('endDate'),completedAt=ukInstant(date,f.get('endTime')),decisionDate=f.get('decisionDate');
+  if(!completedAt||!Number.isFinite(Date.parse(completedAt))||Date.parse(completedAt)>Date.now()||
+     (booked&&Date.parse(completedAt)<Date.parse(booked))||(!booked&&current.interviewDate&&date<current.interviewDate)){
+   alert('Enter an actual end time after the interview began and no later than now. Check the UK date and time.');return;
+  }
+  if(decisionDate&&decisionDate<date){alert('The decision date cannot precede the interview.');return}
+  const completed={...current,status:'Interview completed',completedAt,decisionDate,editedAt:nextVacancyTimestamp(current),preparationStatus:'closed'};
+  for(const key of ['feedback','questions','objections','discussion','evidence','nextSteps'])completed[key]=String(f.get(key)||'').trim();
+  if(!completed.interviewDate)completed.interviewDate=date;
+  const next={...record,...bookingFields(completed),status:'Interview completed',currentInterviewId:completed.id,
+   interviews:stages.map(s=>s===current?completed:s)};
+  lifeLog(next,'Interview completed',{stageId:completed.id,stage:completed.interviewStage,completedAt,decisionDate});
+  startInterviewTasks(next,completed);
+  if(lifecycleSave(record,next)){
+   $('followSearch').value='';$('followFilter').value='all';
+   drawFollowUps();navigate('followups');
+  }
+ };
+ $('detailBack').classList.add('show');
+ $('drawerBody').scrollTop=0;
+}
+document.addEventListener('click',e=>{
+ const add=e.target.closest('[data-new-interview]');
+ if(add){editInterview(add.dataset.newInterview,true);return}
+ const finish=e.target.closest('[data-complete-interview]');
+ if(finish)openInterviewCompletion(finish.dataset.completeInterview,finish.dataset.stageId);
+});
+
+function drawOverview(){const TODAY=lifeToday();const a=groupCompanyRoles(data.jobs.filter(visible));const short=automaticShortlist();const ready=a.filter(eligible);const needs=a.filter(x=>verif(x));const metrics=[['Tracked employers',a.length,'One primary vacancy per employer'],['Salary eligible',ready.length,'Guaranteed base minimum met'],['Shortlist',short.length,'Up to five researched vacancies'],['Checks needed',needs.length,'Verify before proceeding'],['Follow-ups',followUpItems().filter(x=>x.due&&x.due<=followUpISO(TODAY,7)).length,'Due or coming up in 7 days'],['Interviews',interviewItems().filter(x=>!x.isPast).length,'Booked or awaiting details']];const approved=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Approved for preparation');const waiting=data.jobs.filter(x=>workflowApproved(x)&&x.status==='Awaiting document upload');$('approvalCount').textContent=approved.length+' approved · '+waiting.length+' need files';const awaitingCards=waiting.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)}</div><span class="tiny">Waiting for Sophie’s document handoff</span></div><button type="button" class="btn small primary" data-open-docs="${esc(x.id)}">Open pack</button></div>`);const prepCards=approved.map(x=>`<div style="padding:10px 0;border-top:1px solid var(--hair);display:flex;justify-content:space-between;gap:12px;align-items:center"><div><b>${esc(x.company)}</b><div>${esc(x.role)} · ${esc(x.location||'Location not recorded')}</div><span class="tiny">Approved for Sophie’s manual preparation</span></div><button type="button" class="btn small primary" data-open="${esc(x.id)}">Open role</button></div>`);$('approvedQueue').innerHTML=[...awaitingCards,...prepCards].join('')||'No applications currently waiting for preparation or document uploads.';$('metrics').innerHTML=metrics.map((x,i)=>`<button type="button" class="metric" data-metric="${i}" style="cursor:pointer;text-align:left;font:inherit;width:100%;color:inherit"><label>${x[0]}</label><div class="num">${x[1]}</div><div class="sub">${x[2]}</div></button>`).join('');$('overviewJobs').innerHTML=short.map((j,i)=>card(j,i,true)).join('')||'<div class="empty">No roles currently qualify for the shortlist.</div>';const upcoming=followUpItems();
 const urgent=upcoming.filter(x=>x.due&&x.due<=followUpISO(TODAY,7));
 const preview=[...urgent,...upcoming.filter(x=>!urgent.includes(x))].slice(0,3);
-$('followups').innerHTML=preview.length?preview.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--hair)"><div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><b style="font-size:12px">${esc(x.company)}</b>${pill(x.due?(x.due<TODAY?'Overdue':x.due===TODAY?'Today':dateFmt(x.due)):'Date needed',x.due&&x.due<=TODAY?'warning':'')}</div><div class="tiny" style="margin:5px 0">${esc(x.nextAction||x.responseSummary||'Review next action').slice(0,130)}</div></div>`).join(''):'<p class="tiny">No active application follow-ups recorded.</p>';
+$('followups').innerHTML=preview.length?preview.map(x=>`<div style="padding:10px 0;border-bottom:1px solid var(--hair)"><div style="display:flex;gap:8px;justify-content:space-between;align-items:center"><b style="font-size:12px">${esc(x.company)}</b>${pill(x.due?(lifeLate(x.task)?'Overdue':x.due===TODAY?'Today':dateFmt(x.due)):'Date needed',x.due&&x.due<=TODAY?'warning':'')}</div><div class="tiny" style="margin:5px 0">${esc(x.nextAction||x.responseSummary||'Review next action').slice(0,130)}</div></div>`).join(''):'<p class="tiny">No active application follow-ups recorded.</p>';
 }
 function drawFilters(){const inds=[...new Set(data.jobs.map(j=>j.industry))].sort();const old=$('industryFilter').value; $('industryFilter').innerHTML='<option value="any">All industries</option>'+inds.map(x=>`<option value="${esc(x)}">${esc(x)}</option>`).join('');$('industryFilter').value=inds.includes(old)?old:'any';const sts=[...new Set(data.jobs.map(j=>j.status))].sort();const olds=$('statusFilter').value;$('statusFilter').innerHTML='<option value="any">All statuses</option>'+sts.map(x=>`<option>${esc(x)}</option>`).join('');$('statusFilter').value=sts.includes(olds)?olds:'any'}
 function drawJobs(){const topIds=new Set(automaticShortlist().map(x=>x.id));let arr=data.jobs.filter(visible);const q=$('searchInput').value.toLowerCase().trim(),sal=$('salaryFilter').value,pattern=$('patternFilter').value,industry=$('industryFilter').value,days=$('dateFilter').value,status=$('statusFilter').value;if(q)arr=arr.filter(x=>[x.company,x.role,x.industry,x.location,x.notes,...(x.strengths||[]),...(x.gaps||[])].join(' ').toLowerCase().includes(q));if(pattern!=='any')arr=arr.filter(x=>x.pattern===pattern);if(industry!=='any')arr=arr.filter(x=>x.industry===industry);if(status!=='any')arr=arr.filter(x=>x.status===status);if(sal==='criteria')arr=arr.filter(eligible);else if(sal!=='any')arr=arr.filter(x=>x.salaryMin!=null&&x.salaryMin>=Number(sal));if(days==='unknown')arr=arr.filter(x=>!x.datePosted);else if(days!=='any')arr=arr.filter(x=>x.datePosted&&((new Date(TODAY)-new Date(x.datePosted))/86400000)<=Number(days));if($('onlyShort').checked)arr=arr.filter(j=>topIds.has(j.id));if($('onlyVerified').checked)arr=arr.filter(x=>x.salaryVerified);if($('hideNeeds').checked)arr=arr.filter(x=>!verif(x));arr=sorted(arr,$('sortFilter').value);$('resultsCount').textContent=arr.length+' outstanding vacancies after filters';$('jobList').innerHTML=arr.length?arr.map((x,i)=>card(x,i,topIds.has(x.id))).join(''):'<div class="empty"><b>No vacancies match these filters.</b>Try “Any / verify” salary or reveal unverified vacancies. The app will not relax your salary minimum silently.</div>'}
@@ -718,7 +1389,7 @@ function drawHistory(){
   const link=safeJobUrl(h.url||h.applicationUrl||h.jobUrl);
   const title=esc(h.role||'Role not recorded');
   const role=link?`<a class="joblink" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:title;
-  const detail=h.nextAction||h.responseSummary||h.notes;
+  const detail=h.nextAction||(h.reactivatedAt?'Reactivated · previous outcome in activity':h.responseSummary||h.notes);
   const advice=recruitmentRouteNote(h);
   const status=pill(h.status||'Submitted',h.status==='Applied'?'good':'warning');
   return `<div class="historyrow">
@@ -726,8 +1397,8 @@ function drawHistory(){
    <div>${role}<div class="rowlabel">${esc(String(detail||'').slice(0,180))}</div>
     ${advice?'<div class="tiny">'+esc(advice)+'</div>':''}
     <div class="tiny">${esc([h.contact,h.contactEmail].filter(Boolean).join(' · ')||'Contact not verified')}</div></div>
-   <div class="hide-mobile">${status}</div><div class="hide-mobile">${dateFmt(h.followUp)}</div>
-   <div><button class="btn small" data-open-docs-history="${esc(h.id)}">Files</button> <button class="btn small" data-history="${esc(h.id)}">Edit</button></div>
+   <div class="hide-mobile">${status}</div><div class="hide-mobile tiny">${lifeSummary(h)}</div>
+   <div><button class="btn small" data-open-docs-history="${esc(h.id)}">Files</button> <button class="btn small" data-history="${esc(h.id)}">Edit</button>${lifeHistoryAction(h)}</div>
   </div>`;
  }).join('')||'<div class="empty">No matching active applications.</div>';
 }
@@ -758,11 +1429,15 @@ function recordRejection(record,isJob){
 }
 // Link by stable posting identity only. An employer may have multiple unrelated applications.
 function reconcileApplications(workspace){
+ lifeCheckQueue(workspace);
  const linked=new Set();
  for(const h of workspace.history){
   if(h.archived)continue;
   const job=linkedVacancy(h,workspace);
   if(job)linked.add(job.id);
+  // Another, older closed History row for this posting remains an audit
+  // record. Do not propagate its superseded outcome to the restored job.
+  if(job&&applicationCycle(job)>applicationCycle(h)&&recordedOutcome(h))continue;
   if(isRejectedApplication(h)||(!job?.archived&&isRejectedApplication(job))){
    recordRejection(h,false);
    if(job&&!job.archived)recordRejection(job,true);
@@ -780,7 +1455,9 @@ function reconcileApplications(workspace){
 }
 function reconcileAppliedJobs(j){
  if(data.history.some(h=>jobMatch(h,j)))return;
- data.history.push({id:'history-from-'+j.id,company:j.company,role:j.role,url:j.url,status:'Applied',dateApplied:j.dateApplied||'',contact:j.contact||'',followUp:j.followUp||'',notes:'Application recorded from vacancy tracker. '+(j.notes||''),sourceJobId:j.id,editedAt:j.editedAt||new Date().toISOString()});
+ const record={id:'history-from-'+j.id,company:j.company,role:j.role,url:j.url,status:'Applied',dateApplied:j.dateApplied||'',contact:j.contact||'',followUp:j.followUp||'',notes:'Application recorded from vacancy tracker. '+(j.notes||''),sourceJobId:j.id,editedAt:j.editedAt||new Date().toISOString()};
+ lifeSchedule(record,lifeRoutine(record));j.followUp=record.followUp;
+ data.history.push(record);
 }
 
 const DOC_BUCKET='ae-private-documents';
@@ -1423,6 +2100,126 @@ function matchesClosedOutcome(h,filter){
  if(filter==='otherClosed')return !h.archived&&!linkedVacancy(h)?.archived&&!['rejected','withdrawn','archived'].includes(outcome);
  return true;
 }
+// Only the explicit reactivation action begins a new application cycle. A
+// later edit in a stale tab must not reinstate the outcome it started with.
+function applicationCycle(r){
+ return verificationDate(r?.reactivatedAt)||0;
+}
+function lifeMerge(a,b,winner){
+ const other=winner===a?b:a;
+ if(![a,b].some(r=>Array.isArray(r.lifecycleLog)||Array.isArray(r.interviews)))return winner;
+ const merged={...other,...winner};
+ const sameCycle=applicationCycle(a)===applicationCycle(b);
+ const decisions=h=>(h.lifecycleLog||[]).filter(e=>e&&/^(Response recorded|Status changed|Reminders cancelled|Interview booked|Interview updated|Interview completed|Application progressed|Application reactivated)$/.test(e.type));
+ const progression=decisions(other),known=decisions(winner);
+ const superseded=progression.some(e=>!known.some(k=>k.id===e.id))&&
+  (known.every(k=>progression.some(e=>e.id===k.id))||String(progression.at(-1)?.at||'')>String(known.at(-1)?.at||''));
+ // Prefer an actual change in recruitment stage to a later edit of stale notes.
+ // Keep unrelated fields, such as those notes, from the most recent writer.
+ if(sameCycle&&!winner.archived&&!recordedOutcome(winner)&&superseded){
+  for(const key of ['status','isApplied','lastResponseAt','responseSummary','nextAction','followUp',
+    'followUpPlan','cancelledFollowUp','reminders','currentInterviewId',...interviewFieldNames]){
+   if(Object.hasOwn(other,key))merged[key]=other[key];
+   else delete merged[key];
+  }
+ }
+ // Current tasks are a snapshot, never the union of two pending queues.
+ // Audit entries and previous stages are durable even when another edit wins.
+ for(const field of ['lifecycleLog','interviews']){
+  if(!Array.isArray(other[field]))continue;
+  const rows=new Map();
+  for(const row of [...other[field],...(Array.isArray(winner[field])?winner[field]:[])]){
+   const key=row?.id||JSON.stringify(row);
+   const previous=rows.get(key);
+   if(previous&&field==='interviews'){
+    const rank=x=>x.completedAt?2:x.retiredAt?1:0;
+    if(rank(previous)>rank(row)||rank(previous)===rank(row)&&
+      (verificationDate(previous.editedAt)||0)>(verificationDate(row.editedAt)||0))continue;
+   }
+   rows.set(key,row);
+  }
+  const time=x=>String(x?.at||x?.createdAt||'');
+  merged[field]=[...rows.values()].sort((x,y)=>time(x).localeCompare(time(y))||String(x?.id||'').localeCompare(String(y?.id||'')));
+ }
+ if(merged.currentInterviewId&&merged.interviews?.some(s=>s?.id===merged.currentInterviewId&&s.retiredAt))merged.currentInterviewId='';
+ const finished=(merged.lifecycleLog||[]).filter(e=>e?.finished);
+ if(finished.length&&sameCycle){
+  const sent=verificationDate(other.lastFollowUpAt)||0;
+  if(sent>(verificationDate(merged.lastFollowUpAt)||0)){
+   merged.lastFollowUpAt=other.lastFollowUpAt;
+   merged.lastFollowUpMessage=other.lastFollowUpMessage||'';
+  }
+  if(other.currentInterviewId===merged.currentInterviewId&&(Number(other.followUpCount)||0)>(Number(merged.followUpCount)||0))merged.followUpCount=other.followUpCount;
+  const reason=lifeReason(merged),active=new Map();
+  // A stale edit may only hold the first reminder. Restore the actual next
+  // step from the other device, never a finished action or an old stage.
+  for(const task of [...(merged.reminders||[]),...(other.reminders||[]),...(winner.reminders||[])]){
+   if(!task?.id||task.context!==reason||finished.some(e=>e.taskId===task.id))continue;
+   if(finished.some(e=>e.kind===task.kind&&e.stageId===task.stageId&&
+     (e.type==='Dismissed'||e.number>=task.number)))continue;
+   const kept=active.get(task.kind);
+   if(!kept||String(task.after||'')>String(kept.after||''))active.set(task.kind,task);
+  }
+  if(merged.archived||recordedOutcome(merged))active.clear();
+  lifeSchedule(merged,[...active.values()]);
+  if(finished.some(e=>e.kind!=='thanks')&&!currentFollowUpPlan({...merged,due:merged.followUp}))lifePlanRetire(merged);
+ }
+ return merged;
+}
+function canReactivateApplication(h){
+ if(!h?.id||historyGroup(h)!=='closed')return false;
+ // A pure exclusion is not evidence that an application was submitted.
+ return !!(h.dateApplied||h.isApplied||isRejectedApplication(h)||linkedVacancy(h)?.dateApplied)||
+  !/^(?:Do not show|No-go|Prepared, unconfirmed)$/i.test(String(h.status||''));
+}
+function reactivateApplication(id){
+ const h=data.history.find(x=>x.id===id);
+ if(!canReactivateApplication(h))return false;
+ const job=linkedVacancy(h);
+ const same=x=>x!==h&&((h.sourceJobId&&x.sourceJobId===h.sourceJobId)||jobMatch(x,h)||(job&&linkedVacancy(x)?.id===job.id));
+ if(data.history.some(x=>same(x)&&inApplicationHistory(x))){
+  alert('An active application already exists for this posting. Open its History entry to record the invitation.');return false;
+ }
+ const next=structuredClone(h),at=new Date(Math.max(Date.now(),verificationDate(h.editedAt)+1||0,
+  verificationDate(job?.editedAt)+1||0,applicationCycle(h)+1,applicationCycle(job)+1)).toISOString();
+ const prior=x=>({status:x.status||'',archived:!!x.archived,isRejected:!!x.isRejected,
+  editedAt:x.editedAt||'',dateApplied:x.dateApplied||'',followUp:x.followUp||x.cancelledFollowUp||'',
+  nextAction:x.nextAction||'',lastResponseAt:x.lastResponseAt||'',responseSummary:x.responseSummary||'',
+  notes:x.notes||'',followUpPlan:x.followUpPlan||null,lastFollowUpAt:x.lastFollowUpAt||'',
+  lastFollowUpMessage:x.lastFollowUpMessage||'',cancelledFollowUp:x.cancelledFollowUp||'',
+  followUpCount:x.followUpCount||0,archivedAt:x.archivedAt||'',reactivatedAt:x.reactivatedAt||''});
+ const previous={outcome:historyOutcome(h),previous:prior(h),vacancy:job?prior(job):null};
+ lifeCancel(next,'Application reactivated');
+ retireInterview(next,'Application reactivated');
+ const reinstate=x=>{
+  x.status='Applied';x.archived=false;x.isApplied=true;x.isRejected=false;
+  x.archiveRestoredAt=at;x.reactivatedAt=at;x.editedAt=at;
+  if(x.followUp)x.cancelledFollowUp=x.followUp;
+  x.followUp='';x.nextAction='';
+  if(x.followUpPlan)x.followUpPlan={...x.followUpPlan,ready:false,cancelled:true};
+ };
+ reinstate(next);
+ if(!next.dateApplied&&job?.dateApplied)next.dateApplied=job.dateApplied;
+ lifeLog(next,'Application reactivated',previous);
+ const original=job&&structuredClone(job);
+ if(job){
+  reinstate(job);
+  if(!job.dateApplied&&next.dateApplied)job.dateApplied=next.dateApplied;
+ }
+ if(lifecycleSave(h,next)===false){
+  if(job){for(const key of Object.keys(job))delete job[key];Object.assign(job,original);}
+  return false;
+ }
+ if(typeof document!=='undefined'&&document.body&&document.querySelectorAll&&$('historySearch')){
+  $('historySearch').value='';drawHistory();navigate('history');
+ }
+ return true;
+}
+if(typeof document!=='undefined')document.addEventListener('click',event=>{
+ const button=event.target.closest('[data-reactivate-application]');
+ if(button)reactivateApplication(button.dataset.reactivateApplication);
+});
+
 function archiveRows(records,history){
  return records.length?[...records].sort((a,b)=>String(a.company||'').localeCompare(String(b.company||''))).map(x=>{
   const outcome=history?historyOutcome(x):recordedOutcome(x);
@@ -1430,8 +2227,9 @@ function archiveRows(records,history){
   const job=history&&linkedVacancy(x);
   const detail=esc(String(x.responseSummary||job?.responseSummary||x.notes||job?.notes||x.reviewFlag||x.nextAction||'').slice(0,200));
   const vacancyDetails=job?'<button class="btn small" data-open="'+esc(job.id)+'">Vacancy details</button>':'';
+  const reopen=history&&canReactivateApplication(x)?'<button type="button" class="btn small primary" data-reactivate-application="'+esc(x.id)+'">Reactivate application</button>':'';
   const cancelled=outcome.toLowerCase()==='rejected'?' <span class="tiny">Follow-ups cancelled</span>':'';
-  return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,outcome.toLowerCase()==='rejected'?'bad':'')+cancelled+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+vacancyDetails+'</div></div>';
+  return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,outcome.toLowerCase()==='rejected'?'bad':'')+cancelled+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+vacancyDetails+reopen+'</div></div>';
  }).join(''):'<div class="empty">No matching records.</div>';
 }
 function drawWorkflow(){
@@ -1442,8 +2240,9 @@ function drawWorkflow(){
  const archivedHistory=data.history.filter(h=>historyGroup(h)==='closed');
  const otherHistory=data.history.filter(h=>historyGroup(h)==='other');
  const recordedOutcomes=new Set(archivedHistory.filter(h=>!h.archived).map(h=>linkedVacancy(h)?.id).filter(Boolean));
- const archivedJobs=data.jobs.filter(j=>j.archived||(!recordedOutcomes.has(j.id)&&
-  (isRejectedApplication(j)||['Withdrawn','No-go'].includes(j.status)||vacancyUnavailable(j))));
+ const resumedJobs=new Set(live.filter(h=>applicationCycle(h)).map(h=>linkedVacancy(h)?.id).filter(Boolean));
+ const archivedJobs=data.jobs.filter(j=>!resumedJobs.has(j.id)&&(j.archived||(!recordedOutcomes.has(j.id)&&
+  (isRejectedApplication(j)||['Withdrawn','No-go'].includes(j.status)||vacancyUnavailable(j)))));
  const blocks=[['opportunities','All Outstanding',data.jobs.filter(visible).length],['shortlist','Shortlist',top.length],['approved','Preparation & Alex QA',approved.length],['ready','Ready to apply',ready.length],['history','Active applications',live.length],['followups','Follow-ups',followUpItems().length],['archive','Closed & archived',archivedJobs.length+archivedHistory.length],['settings','Settings & Backup',null]];
  $('workflowHome').innerHTML=blocks.map((b,i)=>'<button class="workflow-tile" data-goto="'+b[0]+'"><span class="num">'+String(i+1).padStart(2,'0')+' / 08</span><span class="label">'+esc(b[1])+'</span><span class="bottom"><span class="count">'+(b[2]===null?'⚙':b[2])+'</span><span class="arr">↗</span></span></button>').join('');
  const needsHandoff=j=>preparationStatuses.includes(j.status)||!catalogueMatchesReview(j,latestPackReview(j));
@@ -1470,12 +2269,12 @@ async function recordWorkflowApplication(id){
  const j=data.jobs.find(x=>x.id===id);
  if(!workflowReady(j)||!packFilesPresent(j,latestPackReview(j).fileIds,docs)){alert('The released pack needs verification. Reopen the vacancy.');return;}
  if(!confirm('Have you actually applied to '+j.company+'? The dashboard does not submit anything for you.'))return;
- j.status='Applied';j.isApplied=true;j.dateApplied=j.dateApplied||TODAY;j.followUp=j.followUp||followUpISO(j.dateApplied,7);j.lastAction='User confirmed application submitted on '+TODAY;j.editedAt=nextVacancyTimestamp(j);
+ j.status='Applied';j.isApplied=true;j.dateApplied=j.dateApplied||lifeToday();j.followUp=followUpISO(j.dateApplied,7);j.lastAction='User confirmed application submitted on '+lifeToday();j.editedAt=nextVacancyTimestamp(j);
  reconcileAppliedJobs(j);draw();closeModal();navigate('history');
 }
 
 function draw(){reconcileApplications(data);drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
-const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Open the released pack and record your submission after applying.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Seven-day follow-up planning.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
+const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Open the released pack and record your submission after applying.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Application reminders, interview decisions and thank-yous.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
 const pageTrail=[];
 function navSnapshot(){
  const ids=['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter','historySearch','archiveSearch','archiveHistoryFilter','followFilter','followSearch','interviewFilter','interviewSearch','docFilter','docTarget'];
@@ -1791,18 +2590,21 @@ function saveVacancyEdit(event,opened,defaults){
  }
  else if(o.isApplied||o.status==='Applied'){
   o.status='Applied';o.isApplied=true;
-  if(newlyApplied){o.dateApplied||=TODAY;o.followUp||=followUpISO(o.dateApplied,7);}
+  if(newlyApplied){o.dateApplied||=lifeToday();o.followUp=followUpISO(o.dateApplied,7);}
  }
  o.editedAt=nextVacancyTimestamp(existing);
  if(existing)data.jobs[data.jobs.indexOf(existing)]=o;else data.jobs.push(o);
  if(newlyApplied)reconcileAppliedJobs(o);
  const history=data.history.find(h=>!h.archived&&linkedVacancy(h)?.id===o.id);
  if(history&&(rejected||v.dateApplied||v.isApplied)){
-  if(rejected)recordRejection(history,false);
-  else if(!isRejectedApplication(history)){
-   if(o.status!==v.status)history.status=o.status;
-   if(o.followUp!==v.followUp||o.status==='Withdrawn')history.followUp=o.followUp;
+  if(o.status!==v.status||rejected){
+   lifeCancel(history,'Vacancy moved to '+o.status);
+   lifeLog(history,'Status changed',{previous:{status:history.status},outcome:o.status});
+   if(interviewBooked(history))retireInterview(history,'Vacancy status changed');
+   if(rejected)recordRejection(history,false);
+   else if(!isRejectedApplication(history))history.status=o.status;
   }
+  o.followUp=history.followUp||'';
   history.editedAt=nextVacancyTimestamp(history);
  }
  closeModal();draw();
@@ -1810,7 +2612,7 @@ function saveVacancyEdit(event,opened,defaults){
 }
 
 function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Unknown',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Unknown',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url),state=j?preparationButtonState(j):null;let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(displayPackStatus(v),v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div><div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>${careerList(careerVacancyChecks(v),'No outstanding checks recorded.')}</div><div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Vacancy and salary must be reconfirmed before applying.</div>${alternativeRoleNote(j,true)}${!managedPreparationStatus(j.status)&&preparationBlockers(j).length?'<div class="bulletbox warn"><h3>Before preparation</h3>'+careerList(preparationBlockers(j),'')+'</div>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${state.disabled?'disabled':''}>${esc(state.label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><div id="drawerPreparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div><p class="tiny">Authorisation sends this vacancy to Sophie’s manual preparation queue. Alex reviews the completed pack before it becomes ready to apply.</p><div class="divider"></div>`}
-let form=`<form id="editForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,'text',true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,'text',true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',v.recruitmentRoute||v.initialVerification?.recruitmentRoute||recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,vacancyStatusOptions(v))}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Additional vacancy checks (one per line)','vacancyChecks','')}${field('Contact person','contact',v.contact)}${field('Hiring team (where confirmed)','hiringTeam',v.hiringTeam)}${field('Follow-up date','followUp',v.followUp,'date')}${field('Verification flag','reviewFlag',v.reviewFlag,'text',true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''} ${managedPreparationStatus(v.status)?'disabled':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div>${!processedVacancy(v)?wordRouteFields(v):''}${vacancyResearchFields(v)}<div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived||isRejectedApplication(j))$('deleteJob').disabled=true;
+let form=`<form id="editForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,'text',true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,'text',true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',v.recruitmentRoute||v.initialVerification?.recruitmentRoute||recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,vacancyStatusOptions(v))}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Additional vacancy checks (one per line)','vacancyChecks','')}${field('Contact person','contact',v.contact)}${field('Hiring team (where confirmed)','hiringTeam',v.hiringTeam)}${field('Follow-up date','followUp',v.followUp,'date',false,v.dateApplied||v.isApplied?'readonly':'')}${field('Verification flag','reviewFlag',v.reviewFlag,'text',true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''} ${managedPreparationStatus(v.status)?'disabled':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div>${!processedVacancy(v)?wordRouteFields(v):''}${vacancyResearchFields(v)}<div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived||isRejectedApplication(j))$('deleteJob').disabled=true;
  if(isRejectedApplication(j)){
   const fields=$('editForm').elements;
   fields.followUp.disabled=true;
@@ -1821,7 +2623,7 @@ let form=`<form id="editForm"><div class="formgrid">${field('Company','company',
  editForm.addEventListener('input',()=>{editForm.dataset.dirty='yes';});
  editForm.addEventListener('change',()=>{editForm.dataset.dirty='yes';});
  editForm.onsubmit=e=>saveVacancyEdit(e,opened,v);$('detailBack').classList.add('show')}
-function openHistory(id){modalType='history';const h=id?data.history.find(x=>x.id===id):null;activeEdit=id;const v=h||{company:'',status:'Reported applied',dateApplied:'',role:'',contact:'',followUp:'',notes:''};$('drawerEyebrow').textContent='APPLICATION HISTORY';$('drawerTitle').textContent=h?h.company:'Record past application / exclusion';$('drawerSub').textContent=isRejectedApplication(v)?'Rejected · Follow-ups cancelled':'Application progress and correspondence';$('drawerBody').innerHTML=`${h?applicationOutreachCard(h):''}<form id="histForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${choose('Recorded status','status',v.status,[...new Set(['Applied','Awaiting reply','Recruiter replied','Screening booked','Interview scheduled','Interview completed','Final interview','Offer','Hired','No response','On hold','Reported applied','Prepared, unconfirmed','Rejected','Do not show','Interview','Withdrawn','Closed',v.status].filter(Boolean))])}${field('Role','role',v.role,true)}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${field('Application date','dateApplied',v.dateApplied,'date')}${field('Follow-up date','followUp',v.followUp,'date')}${field('Contact person','contact',v.contact,true)}${field('Verified contact email','contactEmail',v.contactEmail||'', 'email',true)}${field('Contact evidence / verification','contactEvidence',v.contactEvidence||'', 'text',true)}${field('Contact source URL','contactSource',v.contactSource||'', 'text',true)}${field('Last response date','lastResponseAt',v.lastResponseAt||'','date')}${area('Recruiter / employer response','responseSummary',v.responseSummary||'')}${area('Next action','nextAction',v.nextAction||'')}${area('Notes / evidence','notes',v.notes)}
+function openHistory(id){newInterviewFor='';modalType='history';const h=id?data.history.find(x=>x.id===id):null;activeEdit=id;const v=h||{company:'',status:'Reported applied',dateApplied:'',role:'',contact:'',followUp:'',notes:''};$('drawerEyebrow').textContent='APPLICATION HISTORY';$('drawerTitle').textContent=h?h.company:'Record past application / exclusion';$('drawerSub').textContent=isRejectedApplication(v)?'Rejected · Follow-ups cancelled':'Application progress and correspondence';$('drawerBody').innerHTML=`${lifeTimeline(h)}${h?applicationOutreachCard(h):''}<form id="histForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${choose('Recorded status','status',v.status,[...new Set(['Applied','Awaiting reply','Recruiter replied','Screening booked','Interview scheduled','Interview completed','Final interview','Offer','Hired','No response','On hold','Reported applied','Prepared, unconfirmed','Rejected','Do not show','Interview','Withdrawn','Closed',v.status].filter(Boolean))])}${field('Role','role',v.role,true)}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${field('Application date','dateApplied',v.dateApplied,'date')}${field('Next routine follow-up','followUp',h?lifeTasks(h).find(t=>t.kind!=='thanks')?.due||'':'','date',false,'readonly')}${field('Contact person','contact',v.contact,true)}${field('Verified contact email','contactEmail',v.contactEmail||'', 'email',true)}${field('Contact evidence / verification','contactEvidence',v.contactEvidence||'', 'text',true)}${field('Contact source URL','contactSource',v.contactSource||'', 'text',true)}${field('Last response date','lastResponseAt',v.lastResponseAt||'','date')}${area('Recruiter / employer response','responseSummary',v.responseSummary||'')}${area('Next action','nextAction',v.nextAction||'')}${area('Notes / evidence','notes',v.notes)}
 <div class="interview-form-heading" id="interviewFields"><h3>Interview / screening details</h3><p class="tiny">Enter UK local date and time. Set the recorded status to Screening booked or Interview scheduled to move it into the Interviews centre.</p></div>
 ${choose('Interview stage','interviewStage',v.interviewStage||'', ['', 'Telephone screening','Recruiter screening','First interview','Hiring manager interview','Technical / presentation','Final interview','Other'])}
 ${choose('Format','interviewFormat',v.interviewFormat||'', ['', 'Telephone','Google Meet','Microsoft Teams','Zoom','Other video','Face-to-face','Other'])}
@@ -1834,31 +2636,23 @@ ${field('Meeting link / phone / address','interviewLocation',v.interviewLocation
 ${area('Preparation notes','interviewPrep',v.interviewPrep||'')}
 ${area('Interview notes','interviewNotes',v.interviewNotes||'')}
 ${area('Interview outcome','interviewOutcome',v.interviewOutcome||'')}
-</div><div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${h?'<button type="button" class="btn danger" id="deleteHistory">Delete</button>':''}<button class="btn primary" type="submit">Save record</button></div></form>`;$('cancelEdit').onclick=closeModal;if(h)$('deleteHistory').onclick=()=>{if(confirm('Remove this employer from your exclusion register? This will allow its vacancies to appear again.')){data.history=data.history.filter(x=>x.id!==id);closeModal();draw()}};if(isRejectedApplication(h)){
+</div><div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${h?'<button type="button" class="btn danger" id="deleteHistory">Delete</button>':''}<button class="btn primary" type="submit">Save record</button></div></form>`;$('cancelEdit').onclick=closeModal;if(h)$('deleteHistory').onclick=()=>{if(confirm('Remove this employer from your exclusion register? This will allow its vacancies to appear again.')){data.history=data.history.filter(x=>x.id!==id);closeModal();draw()}};if(h&&historyGroup(h)==='closed'){
  $('deleteHistory').disabled=true;
  $('histForm').elements.status.disabled=true;
  $('histForm').elements.followUp.disabled=true;
 }
-$('histForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const o={id:h?.id||'history-'+Date.now(),company:f.get('company').trim(),status:f.get('status'),role:f.get('role'),recruitmentRoute:f.get('recruitmentRoute'),dateApplied:f.get('dateApplied'),followUp:f.get('followUp'),contact:f.get('contact'),contactEmail:f.get('contactEmail'),contactEvidence:f.get('contactEvidence'),contactSource:f.get('contactSource'),lastResponseAt:f.get('lastResponseAt'),responseSummary:f.get('responseSummary'),nextAction:f.get('nextAction'),notes:f.get('notes'),interviewStage:f.get('interviewStage'),interviewFormat:f.get('interviewFormat'),interviewDate:f.get('interviewDate'),interviewTime:f.get('interviewTime'),interviewDuration:f.get('interviewDuration'),interviewPerson:f.get('interviewPerson'),interviewEmail:f.get('interviewEmail'),interviewLocation:f.get('interviewLocation'),interviewPrep:f.get('interviewPrep'),interviewNotes:f.get('interviewNotes'),interviewOutcome:f.get('interviewOutcome')};const current=h&&data.history.find(x=>x.id===h.id);
+guardCompletedStage(h);
+if(h&&(h.dateApplied||h.lifecycleLog?.length||h.interviews?.length))$('deleteHistory').disabled=true;
+if(h&&h.dateApplied&&h.reactivatedAt)$('f-dateApplied').readOnly=true;
+$('histForm').onsubmit=e=>{e.preventDefault();const f=new FormData(e.target);const o={...structuredClone(h||{}),id:h?.id||'history-'+Date.now(),company:f.get('company').trim(),status:f.get('status')||h?.status,role:f.get('role'),recruitmentRoute:f.get('recruitmentRoute'),dateApplied:f.get('dateApplied'),followUp:h?.followUp||'',contact:f.get('contact'),contactEmail:f.get('contactEmail'),contactEvidence:f.get('contactEvidence'),contactSource:f.get('contactSource'),lastResponseAt:f.get('lastResponseAt'),responseSummary:f.get('responseSummary'),nextAction:f.get('nextAction'),notes:f.get('notes'),interviewStage:f.get('interviewStage'),interviewFormat:f.get('interviewFormat'),interviewDate:f.get('interviewDate'),interviewTime:f.get('interviewTime'),interviewDuration:f.get('interviewDuration'),interviewPerson:f.get('interviewPerson'),interviewEmail:f.get('interviewEmail'),interviewLocation:f.get('interviewLocation'),interviewPrep:f.get('interviewPrep'),interviewNotes:f.get('interviewNotes'),interviewOutcome:f.get('interviewOutcome')};const current=h&&data.history.find(x=>x.id===h.id);
  if(h&&(!current||current.editedAt!==h.editedAt||current.status!==h.status)){
   alert('The application changed on another device. Reopen it to review the saved outcome.');return;
  }
- o.editedAt=nextVacancyTimestamp(current);
- if(isRejectedApplication(current)||isRejectedApplication(o))recordRejection(o,false);
- if(o.status==='Withdrawn')o.followUp='';
- if(current)Object.assign(current,o);else data.history.push(o);
- const linked=linkedVacancy(current||o);
- if(linked&&!linked.archived&&!isRejectedApplication(linked)){
-  if(isRejectedApplication(o))recordRejection(linked,true);
-  else{
-   linked.status=o.status;
-   if(linked.dateApplied)linked.isApplied=!['Withdrawn','Do not show'].includes(o.status);
-   linked.followUp=o.followUp;
-  }
-  linked.editedAt=nextVacancyTimestamp(linked);
+ if(!h&&data.history.some(x=>jobMatch(x,o))){
+  alert('This application is already recorded. Open the existing entry to update it.');return;
  }
- closeModal();draw();
- if(isRejectedApplication(o)&&cloudEnabled)void cloudSynchronize();
+ if(!lifeHistoryChange(current,o,!!h&&newInterviewFor===h.id))return;
+ lifecycleSave(current,o);
  };$('detailBack').classList.add('show')}
 function closeModal(){$('detailBack').classList.remove('show')}
 async function prepareRequest(j){
@@ -2002,6 +2796,10 @@ function cloudControls(){
  $('cloudPause').disabled=!signed||!cloudEnabled;
 }
 function latestRecord(oldRecord,newRecord){
+ const oldCycle=applicationCycle(oldRecord),newCycle=applicationCycle(newRecord);
+ if(oldCycle!==newCycle)return oldCycle>newCycle?oldRecord:newRecord;
+ if(oldCycle&&!!recordedOutcome(oldRecord)!==!!recordedOutcome(newRecord))
+  return recordedOutcome(oldRecord)?oldRecord:newRecord;
  if(oldRecord?.archived&&!newRecord?.archived&&!newRecord?.archiveRestoredAt)return oldRecord;
  if(newRecord?.archived&&!oldRecord?.archived&&!oldRecord?.archiveRestoredAt)return newRecord;
  // A stale tab may save later notes on an application that has already closed elsewhere.
@@ -2046,7 +2844,7 @@ function mergeVacancyRecords(remote,local,base){
  // A simultaneous change to the same vacancy needs fresh review before either party's stage decision is replaced.
  const concurrent=base&&remote.editedAt!==base.editedAt&&local.editedAt!==base.editedAt&&remote.editedAt!==local.editedAt;
  const stageConflict=concurrent&&(stageChanged(remote,base)||stageChanged(local,base));
- if(stageConflict&&!isRejectedApplication(local))winner=remote;
+ if(stageConflict&&!isRejectedApplication(local)&&!applicationCycle(remote)&&!applicationCycle(local))winner=remote;
  const other=winner===remote?local:remote;
  const merged={...winner};
  if(!Array.isArray(winner.vacancyChecks)&&Array.isArray(other.vacancyChecks))merged.vacancyChecks=other.vacancyChecks;
@@ -2079,9 +2877,9 @@ function mergedWorkspace(cloudData,localData,baseJobs){
  const localHistory=(Array.isArray(localData?.history)?localData.history:[]).filter(freshLocal);
  for(const rec of [...cloudHistory,...localHistory]){
   if(!validHistoryRecord(rec))continue;
-  if(!isRejectedApplication(rec)&&merged.deletedHistoryCompanies.some(n=>companyKey(n)===companyKey(rec.company)))continue;
+  if(!isRejectedApplication(rec)&&!applicationCycle(rec)&&merged.deletedHistoryCompanies.some(n=>companyKey(n)===companyKey(rec.company)))continue;
   const i=merged.history.findIndex(h=>h.id&&rec.id&&h.id===rec.id);
-  if(i<0)merged.history.push(rec);else merged.history[i]=latestRecord(merged.history[i],rec);
+  if(i<0)merged.history.push(rec);else merged.history[i]=lifeMerge(merged.history[i],rec,latestRecord(merged.history[i],rec));
  }
  const cloudJobs=Array.isArray(cloudData?.jobs)?cloudData.jobs:[];
  const localJobs=(Array.isArray(localData?.jobs)?localData.jobs:[]).filter(freshLocal);
@@ -2240,14 +3038,12 @@ $('docRefreshBtn').onclick=loadDocuments;
 $('docFilter').onchange=renderDocumentList;
 document.addEventListener('click',e=>{
  const initial=e.target.closest('[data-copy-initial-outreach]');if(initial){copyInitialOutreach(initial);return;}
- const copy=e.target.closest('[data-copy-outreach]');if(copy){const j=data.jobs.find(x=>x.id===activeEdit);const value=j?.outreachPlan?.[copy.dataset.copyOutreach];if(value){if(navigator.clipboard)navigator.clipboard.writeText(value).then(()=>{copy.textContent='Copied';},()=>{alert('Copy unavailable; select the message text manually.');});else alert('Copy unavailable; select the message text manually.');}return;}
+ const copy=e.target.closest('[data-copy-outreach]');if(copy){const j=data.jobs.find(x=>x.id===activeEdit);const value=j?.outreachPlan?.[copy.dataset.copyOutreach];if(value&&confirm('Craig, approve this LinkedIn draft for copying? No message will be sent.')){if(navigator.clipboard)navigator.clipboard.writeText(value).then(()=>{copy.textContent='Copied';},()=>{alert('Copy unavailable; select the message text manually.');});else alert('Copy unavailable; select the message text manually.');}return;}
  const pack=e.target.closest('[data-pack-action]');if(pack){void recordPackAction(pack);return;}
  const a=e.target.closest('[data-workflow-applied]');if(a){void recordWorkflowApplication(a.dataset.workflowApplied);return;}
  const add=e.target.closest('[data-add-vacancy]');if(add){openJob();return;}
  const dismiss=e.target.closest('[data-dismiss-vacancy]');if(dismiss){void dismissShortlistedVacancy(dismiss.dataset.dismissVacancy,dismiss);return;}
  const restore=e.target.closest('[data-restore-excluded]');if(restore){restoreExcludedVacancy(restore.dataset.restoreExcluded);return;}
- const copyFollow=e.target.closest('[data-copy-followup]');if(copyFollow){copyFollowup(copyFollow.dataset.copyFollowup);return;}
- const markFollow=e.target.closest('[data-mark-followup]');if(markFollow){markFollowup(markFollow.dataset.markFollowup);return;}
  const printPrep=e.target.closest('[data-prep-print]');if(printPrep){exportSavedPrep(printPrep.dataset.prepPrint,'pdf');return;}
  const wordPrep=e.target.closest('[data-prep-word]');if(wordPrep){exportSavedPrep(wordPrep.dataset.prepWord,'word');return;}
  const preview=e.target.closest('[data-doc-view]');if(preview){viewDocument(preview.dataset.docView);return;}
