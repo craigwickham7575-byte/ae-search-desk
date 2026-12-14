@@ -3,6 +3,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const test = require('node:test');
 const vm = require('node:vm');
+const {isDeepStrictEqual}=require('node:util');
 const { webcrypto,createHash } = require('node:crypto');
 
 function vacancy(id, company, fitScore) {
@@ -22,6 +23,45 @@ function vacancy(id, company, fitScore) {
 
 function privateStore() {
  const store = {bytes:new Map(),row:{content:{jobs:[],history:[]},updated_at:'2026-01-01T00:00:00Z'},files:[],receiptReads:0};
+ // Only this out-of-band reviewer can sign a stored handoff. A workspace update
+ // cannot mint a decision, change the signed revision or replace its PDF pair.
+ const signed=new Map();
+ const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
+ const jobById=id=>store.row.content.jobs.find(j=>j.id===id);
+ const matchBytes=(id,h)=>h.fileIds.length===Object.keys(h.files).length&&
+  h.fileIds.every((fid,i)=>store.files.some(f=>f.id===fid&&f.job_id==='job:'+id&&f.user_id==='fixture-owner')&&
+   store.bytes.has(fid)&&sha(store.bytes.get(fid))===Object.values(h.files)[i]);
+ store.authorise=(reviewer,id,note)=>{
+  assert.equal(reviewer,'fixture-reviewer');
+  assert.ok(note.trim());
+  const job=jobById(id),handoff=job.packReviewLog.at(-1);
+  assert.equal(job.status,'Awaiting Alex QA');
+  assert.equal(handoff.decision,'prepared');
+  assert.ok(matchBytes(id,handoff));
+  const evidence=structuredClone({reviewer,note,prepared:job});
+  signed.set(id,{...evidence,manifest:sha(JSON.stringify(evidence))});
+ };
+ const allowed=job=>{
+  const evidence=signed.get(job.id);
+  if(!evidence||job.status!=='Ready for Application')return false;
+  const {prepared,note}=evidence,handoff=prepared.packReviewLog.at(-1),pass=job.packReviewLog.at(-1);
+  if(pass?.decision!=='pass'||pass.reviewNote!==note||!matchBytes(job.id,handoff))return false;
+  const expected={...prepared,status:'Ready for Application',editedAt:pass.recordedAt,preparationDeliveredAt:pass.recordedAt,
+   packReviewLog:[...prepared.packReviewLog,{...handoff,decision:'pass',recordedAt:pass.recordedAt,reviewNote:note,
+    termsKey:pass.termsKey,passedChecks:pass.passedChecks}]};
+  return isDeepStrictEqual(structuredClone(job),structuredClone(expected));
+ };
+ store.rpc=async(name,{p_job:id})=>{
+  assert.equal(name,'ae_confirm_pack');
+  if(store.holdConfirmation)await store.holdConfirmation;
+  const job=jobById(id);
+  if(!job||!allowed(job))return {data:null};
+  const {manifest}=signed.get(id),handoff=job.packReviewLog.at(-2),decision=job.packReviewLog.at(-1);
+  const proof=structuredClone({approved:true,job_id:id,owner_id:'fixture-owner',approval:job.preparationRequestedAt,
+   revision:handoff.tailoringRef,manifest,handoff,decision});
+  if(store.staleApproval)proof.approval='2020-01-01T00:00:00Z';
+  return {data:proof};
+ };
  store.from = table => {
   let update,columns;
   const filters = {};
@@ -59,6 +99,9 @@ function privateStore() {
     if(approvalWrite && store.failApprovalWrite) return {error:{message:'Fixture write unavailable'}};
     if(filters.updated_at!==store.row.updated_at) return {data:null};
     assert.equal(filters.updated_at,store.row.updated_at);
+    for(const job of update.content.jobs){
+     if(job.status==='Ready for Application'&&!allowed(job))return {error:{message:'No matching independent review'}};
+    }
     store.row=structuredClone(update);
     return {data:{updated_at:store.row.updated_at}};
    },
@@ -159,6 +202,7 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review and re
  assert.equal(storedJob().packReviewLog[0].tailoringRef,'Private recipe reference 1');
 
  element('pack-review-note').value='Independent QA fixture 001';
+ store.authorise('fixture-reviewer',primary.id,'Independent QA fixture 001');
  await packAction('release');
  assert.deepEqual(alerts,[]);
  assert.equal(storedJob().status,'Ready for Application');
@@ -387,6 +431,7 @@ for(const [route,extra] of [['CV DOCX',['cv.docx']],['Cover letter DOCX',['lette
   assert.equal(f.ctx.packFilesPresent(f.current(),ids.slice(1),f.store.files),false);
   await f.action('handoff');
   assert.equal(f.current().status,'Awaiting Alex QA');
+  f.store.authorise('fixture-reviewer',f.current().id,f.element('pack-review-note').value);
   await f.action('release');
   assert.deepEqual(f.alerts,[]);
   assert.equal(f.ctx.workflowReady(f.current()),true);
@@ -460,4 +505,67 @@ test('wrong file signature, identical content and a missing private blob all blo
  await f.action('handoff');
  assert.match(f.alerts.pop(),/No private file content/);
  assert.equal(f.current().status,'Approved for preparation');
+});
+
+test('a local release attempt without server QA stays held after navigation and reload',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ await f.action('handoff');
+ const id=f.current().id,before=structuredClone(f.store.row.content);
+ await f.action('release');
+ assert.match(f.alerts.pop(),/server.*confirm|remains in QA/i);
+ assert.deepEqual(f.store.row.content,before);
+ assert.equal(f.current().status,'Awaiting Alex QA');
+ assert.equal(f.current().packReviewLog.at(-1).decision,'prepared');
+ await f.ctx.currentPackFiles(id);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ const reload=dashboard([],f.store,f.storage);
+ reload.run('load()');
+ assert.equal(await reload.ctx.cloudSynchronize(),true);
+ await reload.ctx.currentPackFiles(id);
+ assert.equal(reload.ctx.workflowReady(reload.run('data.jobs[0]')),false);
+ assert.equal(reload.run('data.jobs[0].packReviewLog.at(-1).decision'),'prepared');
+});
+
+test('confirmation deadline holds a stored pass and discards a late response',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ await f.action('handoff');
+ const id=f.current().id;
+ f.store.authorise('fixture-reviewer',id,f.element('pack-review-note').value);
+ const timers=new Set();
+ f.ctx.setTimeout=(fn,ms)=>{if(ms===8000)timers.add(fn);return fn};
+ f.ctx.clearTimeout=fn=>timers.delete(fn);
+ let finish,reached;
+ const pending=new Promise(resolve=>{reached=resolve});
+ f.store.holdConfirmation={then(resolve){finish=resolve;reached()}};
+ const request=f.action('release');
+ await Promise.race([pending,request.then(()=>assert.fail('Expected a pending server readback'))]);
+ assert.equal(timers.size,1);
+ assert.equal(f.store.row.content.jobs[0].status,'Ready for Application');
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ for(const timer of timers)timer();
+ await request;
+ assert.match(f.alerts.pop(),/confirmation|hold/i);
+ finish();
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.equal(f.current().status,'Awaiting Alex QA');
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+});
+
+test('a stale approval timestamp cannot confirm identical handoff, revision and PDF hashes',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ await f.action('handoff');
+ const id=f.current().id;
+ f.store.authorise('fixture-reviewer',id,f.element('pack-review-note').value);
+ await f.action('release');
+ assert.equal(f.ctx.workflowReady(f.current()),true);
+ f.store.staleApproval=true;
+ await f.ctx.currentPackFiles(id);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ const reload=dashboard([],f.store);
+ assert.equal(await reload.ctx.cloudSynchronize(),true);
+ await reload.ctx.currentPackFiles(id);
+ assert.equal(reload.ctx.workflowReady(reload.run('data.jobs[0]')),false);
 });

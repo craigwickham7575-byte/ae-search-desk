@@ -435,7 +435,7 @@ function jobDocumentsAvailable(j){
 }
 function updateJobDocumentsButton(){renderJobPack();}
 
-function card(j,i,onShortlist=false,shortlistView=false){const hold=visible(j)?preparationBlockers(j)[0]:'';const listing=safeJobUrl(j.url);const sal= j.salaryMin!=null?(j.salaryMax===j.salaryMin?money(j.salaryMin):money(j.salaryMin)+'–'+money(j.salaryMax)):'Not stated';return `<div class="job"><div><div class="jobtop">${i!=null?`<span class="rank">${i+1}</span>`:''}<span class="company">${esc(j.company)}</span>${recruitmentRouteLabel(j)}${safeJobUrl(j.url)?pill(applicationLinkLabel(j),'blue'):''}${pill(j.status,j.status==='Needs verification'?'warning':j.status==='Shortlisted'||j.status==='Approved for preparation'?'good':'')}${onShortlist?pill('Shortlist','blue'):''}${hold?pill(hold,'warning'):''}</div><div class="jobtitle">${listing?`<a class="joblink" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" title="Open the original job listing in a new tab">${esc(j.role)} ↗</a>`:esc(j.role)}</div><div class="meta"><span>⌖ ${esc(j.location)}</span><span>◫ ${esc(j.pattern)}</span><span>▦ ${esc(j.industry)}</span><span>◷ ${dateFmt(j.datePosted)}</span></div><div class="why"><b>Strength:</b> ${esc(j.strengths?.[0]||'Review required')}<br><b>Experience gap:</b> ${esc(careerExperienceGaps(j)[0]||'None confirmed')}</div>${j.reviewFlag?`<div class="tagline">${pill(j.reviewFlag,'warning')}</div>`:''}</div><div class="jobside"><div class="score">${esc(j.fitScore)}<small>/100</small></div><div class="pay">${sal}</div><span class="fineprint">${j.salaryVerified?'verified advertised base':'estimate / unverified · check base'}</span>${listing?`<a class="btn small" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(j.company)} job advert in a new tab">${esc(applicationLinkLabel(j))} ↗</a>`:""}${careersFallback(j)}<button class="btn small" data-open="${esc(j.id)}">Review details</button>${shortlistView?`<button type="button" class="btn small" data-dismiss-vacancy="${esc(j.id)}" aria-label="Dismiss ${esc(j.role)} at ${esc(j.company)}">Dismiss</button>`: ''}</div>${shortlistView?'':alternativeRoleNote(j)}</div>`}
+function card(j,i,onShortlist=false,shortlistView=false){const hold=visible(j)?preparationBlockers(j)[0]:'';const listing=safeJobUrl(j.url);const sal= j.salaryMin!=null?(j.salaryMax===j.salaryMin?money(j.salaryMin):money(j.salaryMin)+'–'+money(j.salaryMax)):'Not stated';return `<div class="job"><div><div class="jobtop">${i!=null?`<span class="rank">${i+1}</span>`:''}<span class="company">${esc(j.company)}</span>${recruitmentRouteLabel(j)}${safeJobUrl(j.url)?pill(applicationLinkLabel(j),'blue'):''}${pill(displayPackStatus(j),j.status==='Needs verification'?'warning':j.status==='Shortlisted'||j.status==='Approved for preparation'?'good':'')}${onShortlist?pill('Shortlist','blue'):''}${hold?pill(hold,'warning'):''}</div><div class="jobtitle">${listing?`<a class="joblink" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" title="Open the original job listing in a new tab">${esc(j.role)} ↗</a>`:esc(j.role)}</div><div class="meta"><span>⌖ ${esc(j.location)}</span><span>◫ ${esc(j.pattern)}</span><span>▦ ${esc(j.industry)}</span><span>◷ ${dateFmt(j.datePosted)}</span></div><div class="why"><b>Strength:</b> ${esc(j.strengths?.[0]||'Review required')}<br><b>Experience gap:</b> ${esc(careerExperienceGaps(j)[0]||'None confirmed')}</div>${j.reviewFlag?`<div class="tagline">${pill(j.reviewFlag,'warning')}</div>`:''}</div><div class="jobside"><div class="score">${esc(j.fitScore)}<small>/100</small></div><div class="pay">${sal}</div><span class="fineprint">${j.salaryVerified?'verified advertised base':'estimate / unverified · check base'}</span>${listing?`<a class="btn small" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(j.company)} job advert in a new tab">${esc(applicationLinkLabel(j))} ↗</a>`:""}${careersFallback(j)}<button class="btn small" data-open="${esc(j.id)}">Review details</button>${shortlistView?`<button type="button" class="btn small" data-dismiss-vacancy="${esc(j.id)}" aria-label="Dismiss ${esc(j.role)} at ${esc(j.company)}">Dismiss</button>`: ''}</div>${shortlistView?'':alternativeRoleNote(j)}</div>`}
 function followUpItems(){
  const records=Array.isArray(data?.history)?data.history:[];
  return records.filter(x=>inApplicationHistory(x)&&x.company&&!/^do not chase/i.test(String(x.nextAction||''))&&(!interviewBooked(x)||(x.interviewDate&&x.interviewDate<TODAY))).map(x=>{
@@ -795,7 +795,7 @@ function refreshPackViews(){
  renderJobPack();
 }
 function documentTargets(){
- const a=data.jobs.filter(x=>x.company&&x.role).map(j=>({key:'job:'+j.id,label:j.company+' — '+j.role,company:j.company,role:j.role,status:j.status||''}));
+ const a=data.jobs.filter(x=>x.company&&x.role).map(j=>({key:'job:'+j.id,label:j.company+' — '+j.role,company:j.company,role:j.role,status:displayPackStatus(j)||''}));
  for(const h of data.history.filter(h=>h.company)){
   if(linkedVacancy(h))continue;
   a.push({key:'history:'+h.id,label:h.company+' — '+(h.role||'Application history'),company:h.company,role:h.role||'',status:h.status||''});
@@ -857,6 +857,7 @@ function renderDocumentList(){
 async function loadDocuments(){
  if(!cloudClient||!cloudUser){documentRecords=[];documentRecordsOwner='';drawDocuments();refreshPackViews();documentStatus('Sign in to your private cloud account under Settings & backup to access documents.');return;}
  if(documentsLoading)return;
+ forgetReleases();
  documentsLoading=true;
  documentStatus('Loading your private application documents…');
  try{
@@ -871,7 +872,7 @@ async function loadDocuments(){
   }
   if(cloudUser?.id!==owner)return;
   documentRecords=files;documentRecordsOwner=owner;documentLoadError=false;
-  packReceipts.clear();
+  forgetReleases();
   for(const job of data.jobs.filter(j=>j.status==='Ready for Application'&&activeVacancy(j)))await checkReleasedBytes(job,files);
   if(cloudUser?.id!==owner)return;
   documentStatus('Private document library ready. '+documentRecords.length+' files secured to your sign-in account. Nothing is posted in the public GitHub repository.');
@@ -1185,17 +1186,72 @@ async function readPackHashes(j,ids,docs){
  if(cloudUser?.id!==owner||new Set(Object.values(files)).size!==ids.length)throw new Error('The CV and letter must be distinct verified documents for this account.');
  return files;
 }
+// A local event is a request, never a release credential. Keep proof only in this session.
+const packReads=new Map();
+let releaseSyncOwner=null;
+function forgetReleases(){
+ packReads.clear();packReceipts.clear();
+}
+function syncUnavailable(){
+ releaseSyncOwner=null;forgetReleases();refreshPackViews();
+}
+function displayPackStatus(j){
+ return j?.status==='Ready for Application'&&!workflowReady(j)?'Awaiting Alex QA':j?.status;
+}
 function receiptKey(j,review){
- return JSON.stringify([cloudUser?.id,review.requestKey,review.fileVersion,packFormats(j).map(fmt=>review.files?.[fmt.slot])]);
+ return JSON.stringify([cloudUser?.id,packRequestKey(j),packTermsKey(j),j.preparationDeliveredAt,
+  j.packReviewLog?.at(-2),review]);
+}
+async function withReleaseDeadline(request){
+ let timer;
+ const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Server confirmation timed out. The pack remains on hold.')),8000)});
+ try{return await Promise.race([request,timeout])}finally{clearTimeout(timer)}
 }
 async function checkReleasedBytes(j,docs){
- const review=latestPackReview(j);
- packReceipts.delete(j.id);
- if(j.status!=='Ready for Application'||review?.decision!=='pass'||!catalogueMatchesReview(j,review))return;
- const key=receiptKey(j,review);
+ const review=latestPackReview(j),owner=cloudUser?.id,read=Symbol();
+ packReceipts.delete(j.id);packReads.set(j.id,read);
  try{
-  if(sameJson(await readPackHashes(j,review.fileIds,docs),review.files)&&key===receiptKey(j,review))packReceipts.set(j.id,key);
- }catch(_){/* A failed readback leaves the pack in QA. */}
+  if(!owner||!cloudEnabled||owner!==releaseSyncOwner||j.status!=='Ready for Application'||
+     review?.decision!=='pass'||!reviewMatchesHandoff(j,review)||!catalogueMatchesReview(j,review))return false;
+  const key=receiptKey(j,review);
+  const files=await withReleaseDeadline(readPackHashes(j,review.fileIds,docs));
+  if(!sameJson(files,review.files))return false;
+  const {data:proof,error}=await withReleaseDeadline(cloudClient.rpc('ae_confirm_pack',{p_job:j.id}));
+  if(error||!proof||proof.approved!==true||proof.owner_id!==owner||proof.job_id!==j.id||
+     !j.preparationRequestedAt||proof.approval!==j.preparationRequestedAt||proof.revision!==review.tailoringRef||
+     typeof proof.manifest!=='string'||!/^[a-f0-9]{64}$/.test(proof.manifest)||
+     !sameJson(proof.handoff,j.packReviewLog.at(-2))||!sameJson(proof.decision,review)||
+     !sameJson(proof.decision.files,files)||!cloudEnabled||cloudUser?.id!==owner||releaseSyncOwner!==owner||
+     packReads.get(j.id)!==read||key!==receiptKey(j,review)||!catalogueMatchesReview(j,review))return false;
+  packReceipts.set(j.id,key);
+  return true;
+ }catch(_){return false}
+ finally{if(packReads.get(j.id)===read)packReads.delete(j.id)}
+}
+// Never put the proposed pass in the browser workspace or its retry queue.
+// Compare and swap only the server's current, exact handoff. A distinct RPC must verify the stored decision.
+async function requestRelease(current,event){
+ const owner=cloudUser?.id,id=current.id;
+ const unchanged=()=>cloudEnabled&&owner&&cloudUser?.id===owner&&releaseSyncOwner===owner&&
+  data.jobs.find(j=>j.id===id)===current&&latestPackReview(current)?.decision==='prepared';
+ const table=()=>cloudClient.from('ae_workspace');
+ const {data:row,error}=await withReleaseDeadline(table().select('content,updated_at').eq('user_id',owner).maybeSingle());
+ const job=row?.content?.jobs?.find(j=>j.id===id);
+ if(error||!unchanged()||!job||!sameJson(job,current)||job.status!=='Awaiting Alex QA')throw new Error('The server handoff changed. Sync and review it again.');
+ job.packReviewLog.push(event);
+ job.status='Ready for Application';
+ job.editedAt=job.preparationDeliveredAt=event.recordedAt;
+ const updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
+ const saved=await withReleaseDeadline(table().update({content:row.content,updated_at}).eq('user_id',owner)
+  .eq('updated_at',row.updated_at).select('updated_at').maybeSingle());
+ if(saved.error||!saved.data?.updated_at||!unchanged())throw new Error('The server did not confirm release. The pack remains in QA.');
+ if(!await checkReleasedBytes(job,documentRecords)||!unchanged()||!workflowReady(job)){
+  packReceipts.delete(id);
+  throw new Error('No valid server QA confirmation for this revision. The pack remains on hold.');
+ }
+ Object.assign(current,job);
+ if(lastSyncBase?.userId===owner)lastSyncBase.jobs.set(id,structuredClone(job));
+ draw();
 }
 function packFileVersion(j,ids,docs){
  if(!packFilesPresent(j,ids,docs))return '';
@@ -1222,7 +1278,7 @@ function reviewMatchesHandoff(j,review){
   handoff.tailoringRef===review.tailoringRef&&sameJson(handoff.word_requirements,review.word_requirements));
 }
 function workflowReady(j){
- if(!activeVacancy(j)||requiresAdditionalApproval(j)||j.status!=='Ready for Application')return false;
+ if(!cloudEnabled||!cloudUser||cloudUser.id!==releaseSyncOwner||!activeVacancy(j)||requiresAdditionalApproval(j)||j.status!=='Ready for Application')return false;
  const review=latestPackReview(j);
  return !!(review?.decision==='pass'&&reviewMatchesHandoff(j,review)&&review.reviewNote?.trim?.()&&review.termsKey===packTermsKey(j)&&catalogueMatchesReview(j,review)&&
   sameJson(review.passedChecks,requiredPackChecks(j))&&packReceipts.get(j.id)===receiptKey(j,review)&&!releaseBlockers(j).length);
@@ -1253,6 +1309,7 @@ function packStageControls(j,docs){
  return '<section class="bulletbox"><h3>Sophie’s preparation</h3>'+lastNote+'<p>'+esc(packRequirementsLabel(j))+'</p><div class="formgrid">'+options+'</div><label for="pack-tailoring-ref">Private tailoring instructions or recipe reference</label><textarea id="pack-tailoring-ref" rows="2"></textarea><div class="actions">'+action('handoff','Record Sophie’s handoff to Alex',!formats.length||!formats.every(fmt=>docs.some(f=>matchesPackFile(f,j,fmt))))+'</div></section>';
 }
 async function currentPackFiles(id){
+ packReceipts.delete(id);packReads.delete(id);
  const owner=cloudUser.id,jobKey='job:'+id;
  const {data:rows,error}=await cloudClient.from('ae_documents').select(documentColumns).eq('user_id',owner).eq('job_id',jobKey);
  if(error)throw error;
@@ -1280,8 +1337,8 @@ async function recordPackAction(button){
  if(!confirm('Record that '+label+'?'))return;
  button.disabled=true;
  try{
-  if(!await cloudSynchronize())throw new Error('Private sync is unavailable. Try again after it finishes.');
-  const docs=await currentPackFiles(id),current=data.jobs.find(x=>x.id===id),last=latestPackReview(current);
+  if(!await withReleaseDeadline(cloudSynchronize()))throw new Error('Private sync is unavailable. Try again after it finishes.');
+  const docs=await withReleaseDeadline(currentPackFiles(id)),current=data.jobs.find(x=>x.id===id),last=latestPackReview(current);
   if(!current||!workflowApproved(current)||stageToken!==stageKey(current))throw new Error('The vacancy or pack changed. Reopen it to review the latest version.');
   if(!packFilesPresent(current,fileIds,docs))throw new Error('Select the CV PDF, cover letter PDF and any employer-required Word files for this vacancy.');
   const isUnderReview=reviewStatuses.includes(current.status)&&last?.requestKey===requestKey&&catalogueMatchesReview(current,last);
@@ -1289,7 +1346,7 @@ async function recordPackAction(button){
   if(action==='release'&&last?.decision!=='prepared')throw new Error('A fresh handoff is required before release.');
   const blockers=action==='release'?releaseBlockers(current):action==='handoff'?preparationBlockers(current):[];
   if(blockers.length)throw new Error(blockers.join(' · '));
-  const files=action==='return'?last.files:await readPackHashes(current,fileIds,docs);
+  const files=action==='return'?last.files:await withReleaseDeadline(readPackHashes(current,fileIds,docs));
   if(action==='release'&&!sameJson(files,last.files))throw new Error('A file changed after handoff. Return the pack to Sophie for a fresh review.');
   if(data.jobs.find(x=>x.id===id)!==current||stageToken!==stageKey(current))throw new Error('The vacancy changed during verification. Reopen it.');
   const recordedAt=nextVacancyTimestamp(current);
@@ -1299,22 +1356,20 @@ async function recordPackAction(button){
   if(action==='release'){
    event.termsKey=packTermsKey(current);
    event.passedChecks=requiredPackChecks(current);
-   packReceipts.delete(id);
+   packReceipts.delete(id);packReads.delete(id);
+   await requestRelease(current,event);
+   openJob(id);
+   return;
   }
   current.packReviewLog=[...(current.packReviewLog||[]),event];
-  current.status={handoff:'Awaiting Alex QA',release:'Ready for Application',return:'Approved for preparation'}[action];
+  current.status=action==='handoff'?'Awaiting Alex QA':'Approved for preparation';
   current.editedAt=recordedAt;
   if(action==='handoff')current.preparationCompletedAt=recordedAt;
-  if(action==='release')current.preparationDeliveredAt=recordedAt;
   draw();
   if(!await cloudSynchronize())throw new Error('Saved locally. Check private sync before relying on this handoff or decision.');
   const saved=data.jobs.find(x=>x.id===id),savedEvent=latestPackReview(saved);
   if(saved?.status!==current.status||savedEvent?.recordedAt!==recordedAt||savedEvent.decision!==decision||!sameJson(savedEvent,event))
    throw new Error('Another update superseded this action. Review the current pack.');
-  if(action==='release'){
-   packReceipts.set(id,receiptKey(saved,savedEvent));
-   refreshPackViews();
-  }
   openJob(id);
  }catch(e){alert(e.message||String(e));}
  finally{button.disabled=false;}
@@ -1744,7 +1799,7 @@ function saveVacancyEdit(event,opened,defaults){
  if(rejected&&cloudEnabled)void cloudSynchronize();
 }
 
-function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Unknown',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Unknown',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url),state=j?preparationButtonState(j):null;let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(v.status,v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div><div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>${careerList(careerVacancyChecks(v),'No outstanding checks recorded.')}</div><div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Vacancy and salary must be reconfirmed before applying.</div>${alternativeRoleNote(j,true)}${!managedPreparationStatus(j.status)&&preparationBlockers(j).length?'<div class="bulletbox warn"><h3>Before preparation</h3>'+careerList(preparationBlockers(j),'')+'</div>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${state.disabled?'disabled':''}>${esc(state.label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><div id="drawerPreparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div><p class="tiny">Authorisation sends this vacancy to Sophie’s manual preparation queue. Alex reviews the completed pack before it becomes ready to apply.</p><div class="divider"></div>`}
+function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Unknown',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Unknown',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url),state=j?preparationButtonState(j):null;let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(displayPackStatus(v),v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div><div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>${careerList(careerVacancyChecks(v),'No outstanding checks recorded.')}</div><div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Vacancy and salary must be reconfirmed before applying.</div>${alternativeRoleNote(j,true)}${!managedPreparationStatus(j.status)&&preparationBlockers(j).length?'<div class="bulletbox warn"><h3>Before preparation</h3>'+careerList(preparationBlockers(j),'')+'</div>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${state.disabled?'disabled':''}>${esc(state.label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><div id="drawerPreparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div><p class="tiny">Authorisation sends this vacancy to Sophie’s manual preparation queue. Alex reviews the completed pack before it becomes ready to apply.</p><div class="divider"></div>`}
 let form=`<form id="editForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,'text',true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,'text',true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',v.recruitmentRoute||v.initialVerification?.recruitmentRoute||recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,vacancyStatusOptions(v))}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Additional vacancy checks (one per line)','vacancyChecks','')}${field('Contact person','contact',v.contact)}${field('Hiring team (where confirmed)','hiringTeam',v.hiringTeam)}${field('Follow-up date','followUp',v.followUp,'date')}${field('Verification flag','reviewFlag',v.reviewFlag,'text',true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''} ${managedPreparationStatus(v.status)?'disabled':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div>${!processedVacancy(v)?wordRouteFields(v):''}${vacancyResearchFields(v)}<div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived||isRejectedApplication(j))$('deleteJob').disabled=true;
  if(isRejectedApplication(j)){
   const fields=$('editForm').elements;
@@ -1968,6 +2023,14 @@ function mergedCareerQuestions(preferred, other){
  return result;
 }
 function mergeVacancyRecords(remote,local,base){
+ // A previous client may have saved a refused pass. Never replay it during ordinary sync.
+ if(local.status==='Ready for Application'&&latestPackReview(local)?.decision==='pass'&&
+    (remote.status!==local.status||!sameJson(remote.packReviewLog,local.packReviewLog))){
+  const merged={...remote};
+  const questions=mergedCareerQuestions(remote.evidenceQuestions,local.evidenceQuestions);
+  if(Array.isArray(questions))merged.evidenceQuestions=questions;
+  return merged;
+ }
  let winner=latestRecord(remote,local);
  const stageChanged=(record,previous)=>record.status!==previous.status || record.preparationRequestedAt!==previous.preparationRequestedAt || record.packReviewLog?.at(-1)?.recordedAt!==previous.packReviewLog?.at(-1)?.recordedAt;
  // A simultaneous change to the same vacancy needs fresh review before either party's stage decision is replaced.
@@ -2015,7 +2078,14 @@ function mergedWorkspace(cloudData,localData,baseJobs){
  for(const rec of [...cloudJobs,...localJobs]){
   if(!validJobRecord(rec))continue;
   const i=merged.jobs.findIndex(j=>j.id&&j.id===rec.id);
-  if(i<0)merged.jobs.push(rec);
+  if(i<0){
+   if(rec.status==='Ready for Application'&&latestPackReview(rec)?.decision==='pass'&&!cloudJobs.includes(rec)){
+    // Preserve an orphaned local record as a held handoff, never as a new server pass.
+    const held={...rec,status:'Awaiting Alex QA',packReviewLog:rec.packReviewLog.slice(0,-1)};
+    delete held.preparationDeliveredAt;
+    merged.jobs.push(held);
+   }else merged.jobs.push(rec);
+  }
   else merged.jobs[i]=mergeVacancyRecords(merged.jobs[i],rec,baseJobs?.get(rec.id));
  }
  const damagedJobs=cloudJobs.filter(x=>!validJobRecord(x)).length;
@@ -2065,6 +2135,7 @@ async function synchroniseWorkspace(userId){
    if(!cloudEnabled||userId!==cloudUser?.id)return false;
    if(workspaceRevision!==revision)continue;
    lastSyncBase={userId,jobs:new Map(structuredClone(merged.jobs).map(j=>[j.id,j]))};
+   releaseSyncOwner=userId;
    data=merged;
    draw();
    cloudMessage('Private workspace synchronised. '+merged.jobs.length+' vacancies and '+merged.history.length+' history records.');
@@ -2072,6 +2143,7 @@ async function synchroniseWorkspace(userId){
   }
   throw new Error('Another edit is still in progress. Use Sync now to retry.');
  }catch(err){
+  syncUnavailable();
   cloudMessage('Private sync failed: '+(err.message||String(err))+'. Your browser still holds the local copy.');
   return false;
  }
@@ -2094,6 +2166,7 @@ async function initPrivateCloud(){
   if(cloudUser){cloudMessage('Signed in as '+cloudUser.email+(cloudEnabled?'. Private sync enabled.':'. Press Enable private sync to save existing records.'));if(cloudEnabled)await cloudSynchronize();if(activeView==='documents'||data.jobs.some(j=>reviewStatuses.includes(j.status)))void loadDocuments();}
   else cloudMessage('Not signed in. Your application history remains saved only in this browser.');
   cloudClient.auth.onAuthStateChange((event,session)=>{
+   if(cloudUser?.id!==session?.user?.id)syncUnavailable();
    cloudUser=session?.user||null;
    if(!cloudUser){cloudEnabled=false;cloudMessage('Signed out in this browser. Your applications stay saved locally. Do not reuse old email links.');}
    else {cloudEnabled=localStorage.getItem(CLOUD_ENABLED_KEY)==='yes';cloudMessage('Signed in as '+cloudUser.email+(cloudEnabled?'. Cloud sync enabled; use Sync now.':'. Select Enable private sync to upload your saved application history.'));}
@@ -2126,7 +2199,7 @@ $('cloudCheckSession').onclick=async()=>{
  }catch(err){cloudMessage('Could not check existing sign-in: '+(err.message||String(err)));}
 };
 $('cloudSignOut').onclick=async()=>{
- clearTimeout(cloudTimer);cloudEnabled=false;localStorage.removeItem(CLOUD_ENABLED_KEY);
+ clearTimeout(cloudTimer);cloudEnabled=false;syncUnavailable();localStorage.removeItem(CLOUD_ENABLED_KEY);
  if(cloudClient)await cloudClient.auth.signOut();
  cloudUser=null;cloudControls();cloudMessage('Signed out. The local browser copy remains.'); 
 };
@@ -2137,7 +2210,7 @@ $('cloudEnable').onclick=async()=>{
 };
 $('cloudSyncNow').onclick=cloudSynchronize;
 $('cloudPause').onclick=()=>{
- cloudEnabled=false;localStorage.removeItem(CLOUD_ENABLED_KEY);clearTimeout(cloudTimer);
+ cloudEnabled=false;syncUnavailable();localStorage.removeItem(CLOUD_ENABLED_KEY);clearTimeout(cloudTimer);
  cloudControls();cloudMessage('Cloud sync paused. Existing private cloud records remain saved; new changes stay in this browser.');
 };
 
