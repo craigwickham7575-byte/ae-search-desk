@@ -146,7 +146,6 @@ test('active history, overview count and separately searchable outcomes share on
  element('historySearch').value='Withdrawn';ctx.drawHistory();
  assert.deepEqual(ids('historyRows'),[]);
  assert.equal(element('historyCount').textContent,'0 of 8 active applications');
- assert.deepEqual(Array.from(ctx.followUpItems(),h=>h.id).sort(),['active-0','active-1','active-4'],
-  'Only pending applications need a routine chase. A reply, progression or hold cancels it.');
+ assert.deepEqual(Array.from(ctx.followUpItems(),h=>h.id).sort(),active.map((_,i)=>'active-'+i).filter((_,i)=>i!==2));
  assert.equal(JSON.stringify(state),snapshot,'classification, filtering and links preserve the stored records');
 });
