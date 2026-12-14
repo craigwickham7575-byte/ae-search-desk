@@ -271,7 +271,8 @@ test('manual preparation preserves research, vacancy and release checks independ
  assert.equal(ctx.openRecordedVacancyChecks(fixture).length,4,'source-backed resolution is required');
  research.eligibilityNote='The recruiter confirmed the recorded terms and distinct live posting.';
  assert.equal(ctx.openRecordedVacancyChecks(fixture).length,0);
- assert.equal(ctx.releaseBlockers(fixture).length,0);
+ assert.equal(ctx.releaseResearchChecks(fixture).length,0);
+ assert.match(ctx.releaseBlockers(fixture).join(' '),/approval is missing/,'research alone does not constitute approval');
  fixture.pattern='Hybrid';fixture.salaryMin=60000;fixture.location='London, Ontario, Canada';
  assert.equal(ctx.verifiedWorkLocation(fixture),false);
  fixture.location='London, UK';assert.equal(ctx.verifiedWorkLocation(fixture),true);
@@ -646,3 +647,103 @@ for(const [stage,field,bad] of [
   assert.equal(f.ctx.workflowReady(f.current()),false);
  });
 }
+
+test('one preparation approval accepts undisclosed commercial details without marking them confirmed',async()=>{
+ const {store,ui}=approvalFixture();
+ const role=store.row.content.jobs[0];
+ Object.assign(role,{employment:'Full-time; permanent terms not disclosed',pattern:'Unknown',location:'UK',
+  vacancyChecks:['Working days undisclosed','Form availability uncertain','Describe a sale.']});
+ Object.assign(role.initialVerification,{employment:'not disclosed',workingPattern:'not disclosed',liveApplication:false});
+ const prior=structuredClone(role);
+ const open=await openSavedRole(ui);
+ assert.match(ui.ctx.commercialNotice(open),/Authorising preparation accepts/);
+ await ui.ctx.approvePreparationFromForm(open,{});
+ assert.deepEqual(ui.confirmations,[]);
+ const job=store.row.content.jobs[0];
+ assert.equal(ui.ctx.releaseBlockers(job).length,0);
+ assert.deepEqual(job.vacancyChecks,prior.vacancyChecks);
+ assert.deepEqual(job.initialVerification,prior.initialVerification);
+ for(const k of ['salaryMin','salaryVerified','pattern','location','employment'])assert.equal(job[k],prior[k]);
+ const notes=ui.ctx.commercialNotice(job);
+ for(const value of ['salary','Working arrangements','permanent contract','availability','Working days undisclosed','Commercial approval recorded'])assert.ok(notes.includes(value),value);
+ assert.doesNotMatch(notes,/Describe a sale|resolve|reconfirm|must confirm/i);
+ assert.equal(ui.ctx.workflowReady(job),false);
+ const fresh=dashboard([],store);await fresh.ctx.cloudSynchronize();
+ const current=fresh.run('data.jobs[0]');
+ assert.equal(fresh.ctx.releaseBlockers(current).length,0);
+ assert.equal(fresh.ctx.commercialNotice(current),notes);
+});
+
+test('open terms survive independent review and explicit authenticated release without changing the evidence',async()=>{
+ const f=await packFixture();
+ const reference='Independent record 123';
+ const original=f.store.row.content.jobs[0];
+ Object.assign(original,{salaryVerified:false,salaryMin:null,pattern:'Unknown',employment:'Unknown',
+  vacancyChecks:['Application not independently verified','Unknown office days']});
+ Object.assign(original.initialVerification,{salary:'not disclosed',employment:'not disclosed',workingPattern:'not disclosed',liveApplication:false});
+ await f.ctx.cloudSynchronize();
+ const saved=structuredClone(f.current());
+ f.select('cv.pdf');f.select('letter.pdf');
+ f.element('pack-review-note').value='Review reference: '+reference;
+ await f.action('handoff');
+ const controls=f.ctx.packStageControls(f.current(),f.store.files);
+ assert.ok(controls.includes('rows="2">'+reference+'</textarea>'));
+ assert.match(controls,/data-pack-action="release"[^>]*>Confirm release as Craig/);
+ assert.doesNotMatch(controls,/data-pack-action="release"[^>]*disabled/);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ f.element('pack-review-note').value=reference;
+ await f.action('release');
+ assert.match(f.alerts.pop(),/server did not confirm release/);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ assert.equal(f.current().status,'Awaiting Alex QA');
+ await f.action('return');
+ assert.match(f.alerts.pop(),/Describe the changes/);
+ f.store.recordAssessment(f.current().id,reference);
+ await f.action('release');
+ assert.equal(f.ctx.workflowReady(f.current()),true);
+ assert.equal(f.current().preparationRequestedAt,saved.preparationRequestedAt);
+ assert.deepEqual(structuredClone(f.current().initialVerification),saved.initialVerification);
+ assert.equal(f.ctx.commercialNotice(f.current()),f.ctx.commercialNotice(saved));
+ assert.match(f.ctx.commercialNotice(f.current()),/Unknown office days/);
+ const fresh=dashboard([],f.store);
+ await fresh.ctx.cloudSynchronize();await fresh.ctx.currentPackFiles(saved.id);
+ const current=fresh.run('data.jobs[0]');
+ assert.equal(fresh.ctx.workflowReady(current),true);
+ assert.equal(fresh.ctx.commercialNotice(current),f.ctx.commercialNotice(saved));
+ current.initialVerification.locationEligible=false;
+ assert.equal(fresh.ctx.workflowReady(current),false);
+});
+
+test('only the matching prepared event offers its single-line reference as a hint',()=>{
+ const {ctx}=dashboard([],privateStore());
+ for(const [decision,reviewNote] of [['return','Review reference: stale'],['pass','Review reference: old'],['prepared','Study memo'],['prepared','Review reference: x\nnotes'],['prepared','Review reference:   ']]){
+  assert.equal(ctx.handoffReference({decision,reviewNote}),'');
+ }
+ assert.equal(ctx.handoffReference({decision:'prepared',reviewNote:'Review reference: Approval 123'}),'Approval 123');
+});
+
+test('confirmed adverse terms, closure, duplicates and missing source or approval still prevent release',()=>{
+ const {ctx}=dashboard([],privateStore());
+ const role={...vacancy('tested','Fixture employer',88),status:'Awaiting Alex QA',preparationRequestedAt:'2026-01-02T12:00:00Z'};
+ const blockers=(delta={},research={},history=[])=>{
+  const job={...role,...delta,initialVerification:{...role.initialVerification,...research}};
+  return ctx.releaseBlockers(job,{jobs:[job],history});
+ };
+ for(const delta of [{salaryMin:44999},{pattern:'Hybrid',location:'London, UK',salaryMin:59999},
+  {employment:'FTC'},{employment:'Contract'},{employment:'Temporary'},{applicationClosed:true},{applicationAvailable:false},
+  {location:'Toronto, Ontario, Canada'},{pattern:'Office',location:'Manchester, UK',salaryMin:70000},
+  {patternDetail:'Mandatory office attendance'},{patternDetail:'Office attendance required'},{patternDetail:'Two days in office'},
+  {preparationRequestedAt:'invalid'},{recruitmentRoute:'Agency'},{url:'https://example.invalid/jobs/search'},{isApplied:true},{isRejected:true},{archived:true}]){
+  assert.ok(blockers(delta).length,JSON.stringify(delta));
+ }
+ for(const delta of [{patternDetail:'Optional office attendance'},{patternDetail:'No mandatory office attendance'},
+  {location:'Unknown',salaryVerified:false,salaryMin:20000},{employment:'Contract type: not disclosed'},
+  {pattern:'Hybrid',location:'UK',salaryMin:60000},{pattern:'Hybrid',location:'London or Manchester, UK',salaryMin:60000}]){
+  assert.equal(blockers(delta).length,0,JSON.stringify(delta));
+ }
+ for(const v of [{liveApplication:false,applicationRouteStatus:'Closed'},{locationEligible:false},{individualContributor:false},{historyChecked:false},{sourceUrl:''},{jobDescription:''}]){
+  assert.ok(blockers({},v).length,JSON.stringify(v));
+ }
+ assert.ok(blockers({},{},[{id:'another',url:role.url,sourceJobId:role.id,status:'Applied'}]).length);
+ assert.ok(blockers({},{},[{id:'earlier',company:role.company,role:'Another role',status:'Applied'}]).length);
+});
