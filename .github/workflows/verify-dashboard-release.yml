@@ -1,0 +1,26 @@
+name: Confirm released public dashboard bytes
+on:
+  push:
+    branches: [qa/five-shortlist-history-20261214]
+    paths: ['.github/workflows/verify-dashboard-release.yml']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    steps:
+      - name: Verify cache-busted dashboard HTML against release blob
+        shell: bash
+        run: |
+          set -eu
+          expected='ac04dc37fa3b7cb133b085954821c7d82b5cd13e'
+          for attempt in $(seq 1 30); do
+            address="https://craigwickham7575-byte.github.io/ae-search-desk/?qa=$(date +%s)-${attempt}"
+            if curl --disable --fail --silent --show-error --proto '=https' --max-time 12 "$address" -o "$RUNNER_TEMP/dashboard-released.html"; then
+              actual=$(git hash-object "$RUNNER_TEMP/dashboard-released.html")
+              echo "Attempt $attempt: served dashboard blob $actual"
+              if [ "$actual" = "$expected" ]; then exit 0; fi
+            fi
+            sleep 8
+          done
+          exit 1
