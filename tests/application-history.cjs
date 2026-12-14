@@ -50,10 +50,14 @@ test('the recorded rejection wins, the cancelled date stays available for audit,
  for(const query of ['Sample','Rejected']){
   element('historySearch').value=query;
   ctx.drawHistory();
-  assert.match(element('historyRows').innerHTML,/Sample Company/);
-  assert.match(element('historyRows').innerHTML,/Rejected/);
-  assert.match(element('historyRows').innerHTML,/Cancelled/);
-  assert.doesNotMatch(element('historyRows').innerHTML,/17 Dec/);
+  assert.doesNotMatch(element('historyRows').innerHTML,/Sample Company/);
+  assert.equal(element('historyCount').textContent,'0 of 0 active applications');
+  element('archiveSearch').value=query;
+  ctx.drawWorkflow();
+  assert.match(element('archivedHistoryRows').innerHTML,/Sample Company/);
+  assert.match(element('archivedHistoryRows').innerHTML,/Rejected/);
+  assert.match(element('archivedHistoryRows').innerHTML,/Follow-ups cancelled/);
+  assert.doesNotMatch(element('archivedHistoryRows').innerHTML,/17 Dec/);
  }
  const previous=JSON.stringify(state);
  ctx.reconcileApplications(state);
@@ -103,4 +107,45 @@ test('an orphaned rejected vacancy gets just one history entry, retaining the so
  assert.equal(ctx.linkedVacancy(state.history[0]),job);
  assert.equal(ctx.documentTargets().length,1);
  assert.equal(ctx.documentTargets()[0].key,'job:a');
+ const rendered=ctx.archiveRows(state.history,true);
+ assert.match(rendered,/Keep this record/);
+ assert.match(rendered,/data-open="a"/);
+ assert.ok(ctx.matchesArchiveSearch(state.history[0],true,'keep this record'));
+});
+
+test('active history, overview count and separately searchable outcomes share one partition and retain links',()=>{
+ const {ctx,state,element}=dashboard();
+ const row=(id,status,extra={})=>({id,company:'Employer '+id,role:'AE',status,...extra});
+ const active=['Applied','Awaiting reply','Interview scheduled','Recruiter replied','Reported applied','Interview completed','Offer','On hold'];
+ state.history=active.map((status,i)=>row('active-'+i,status));
+ const extra=[
+  row('rejected','Rejected',{responseSummary:'They promoted an internal candidate.',followUpPlan:{ready:false}}),
+  row('withdrawn','Withdrawn',{responseSummary:'Working arrangements changed.'}),
+  row('archived','Applied',{archived:true,dateApplied:'2026-10-01'}),
+  row('hired','Hired'),row('closed','Closed'),row('flagged','Interview scheduled',{isRejected:true}),
+  row('prepared','Prepared, unconfirmed'),row('unknown','Unclassified'),row('old-progress','Recruiter replied',{sourceJobId:'old-job'})
+ ];
+ state.history.push(...extra);
+ state.jobs=[{id:'old-job',company:'Employer old-progress',role:'AE',status:'Withdrawn'}];
+ const snapshot=JSON.stringify(state);
+ ctx.drawWorkflow();ctx.drawHistory();
+ const ids=scope=>[...element(scope).innerHTML.matchAll(/data-history="([^"]+)"/g)].map(match=>match[1]).sort();
+ assert.equal(element('historyCount').textContent,'8 active applications');
+ assert.deepEqual(ids('historyRows'),active.map((_,i)=>'active-'+i));
+ assert.match(element('workflowHome').innerHTML,/data-goto="history"[^]*?class="count">8</);
+ assert.deepEqual(ids('archivedHistoryRows'),['archived','closed','flagged','hired','old-progress','rejected','withdrawn']);
+ assert.deepEqual(ids('otherHistoryRows'),['prepared','unknown']);
+ for(const [filter,expected] of [['rejected',['flagged','rejected']],['withdrawn',['old-progress','withdrawn']],['archived',['archived']],['otherClosed',['closed','hired']]]){
+  element('archiveHistoryFilter').value=filter;ctx.drawWorkflow();
+  assert.deepEqual(ids('archivedHistoryRows'),expected);
+ }
+ element('archiveHistoryFilter').value='any';element('archiveSearch').value='internal candidate';ctx.drawWorkflow();
+ assert.deepEqual(ids('archivedHistoryRows'),['rejected']);
+ assert.match(element('archivedHistoryRows').innerHTML,/data-open-docs-history="rejected"/);
+ assert.match(element('archivedHistoryRows').innerHTML,/They promoted an internal candidate/);
+ element('historySearch').value='Withdrawn';ctx.drawHistory();
+ assert.deepEqual(ids('historyRows'),[]);
+ assert.equal(element('historyCount').textContent,'0 of 8 active applications');
+ assert.deepEqual(Array.from(ctx.followUpItems(),h=>h.id).sort(),active.map((_,i)=>'active-'+i).filter((_,i)=>i!==2));
+ assert.equal(JSON.stringify(state),snapshot,'classification, filtering and links preserve the stored records');
 });

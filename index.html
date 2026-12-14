@@ -102,7 +102,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 
  <section class="view" id="view-approved"><div class="flow-page-head"><div><h2>Preparation &amp; Alex QA</h2><p>Open a vacancy to record Sophie’s handoff or Alex’s review decision.</p></div></div><div class="panel" id="approvedStageList"></div></section>
  <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Open the released pack, then record submission once you have applied.</p></div></div><div class="panel" id="readyStageList"></div></section>
- <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Rejected / Withdrawn / Archived</h2><p>Original statuses and documents are preserved.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Application and interview history</h3><span class="pill" id="archivedHistoryCount"></span></div><div class="panel" id="archivedHistoryRows"></div></section>
+ <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Closed &amp; archived applications</h2><p>Review past outcomes, correspondence and application files.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Application outcomes and archived history</h3><div class="actions"><select id="archiveHistoryFilter" class="sortselect" aria-label="Filter closed applications by outcome"><option value="any">All outcomes</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option><option value="otherClosed">Other closed outcomes</option></select><span class="pill" id="archivedHistoryCount"></span></div></div><div class="panel" id="archivedHistoryRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div id="otherHistoryGroup"><div class="sectionhead" style="margin-top:20px"><h3>Other history</h3><span class="pill" id="otherHistoryCount"></span></div><p class="tiny">Records awaiting confirmation of submission or recruitment progress.</p><div class="panel" id="otherHistoryRows"></div></div></section>
  <section class="view" id="view-followups">
   <div class="sectionhead"><div><h2>Follow-up centre</h2><p>Every active application, its next action and who to contact. Changes are saved back to Application History.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
   <div class="follow-summary" id="followSummary"></div>
@@ -130,7 +130,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
   <div class="follow-cards" id="interviewList"><div class="empty">No interview records yet.</div></div>
   <p class="tiny" style="margin:18px 0 0">Calendar shortcuts open a pre-filled Google Calendar event for you to review and save; they do not automatically send invitations or create events. Use Documents to access the application CV, cover letter and any interview preparation files.</p>
  </section>
- <section class="view" id="view-history"><div class="sectionhead"><div><h2>Application History</h2><p>Submitted applications, progress and outcomes. Rejected applications stay here with follow-ups cancelled.</p></div><button class="btn small" id="addHistoryBtn">＋ Add history</button></div><div class="notice">Entries marked <b>Reported applied</b> are from the 15 November handover; exact dates/roles still need checking. <b>Customer.io</b> is blocked pending confirmation, not falsely labelled applied.</div><div class="panel"><div class="listhead"><strong id="historyCount"></strong><input type="search" id="historySearch" placeholder="Search history" style="border:1px solid var(--hair);border-radius:7px;padding:8px 10px;min-width:190px"></div><div class="historyrow head"><span>Company</span><span>Role / notes</span><span class="hide-mobile">Status</span><span class="hide-mobile">Follow-up</span><span>Action</span></div><div id="historyRows"></div></div></section>
+ <section class="view" id="view-history"><div class="sectionhead"><div><h2>Active applications</h2><p>Submitted applications with an open outcome and recruitment in progress.</p></div><div class="actions"><button type="button" class="btn small" data-goto="archive">Closed &amp; archived applications</button><button class="btn small" id="addHistoryBtn">＋ Add history</button></div></div><div class="notice">Entries marked <b>Reported applied</b> are from the 15 November handover; exact dates/roles still need checking. <b>Customer.io</b> is blocked pending confirmation, not falsely labelled applied.</div><div class="panel"><div class="listhead"><strong id="historyCount"></strong><input type="search" id="historySearch" placeholder="Search active applications" style="border:1px solid var(--hair);border-radius:7px;padding:8px 10px;min-width:190px"></div><div class="historyrow head"><span>Company</span><span>Role / notes</span><span class="hide-mobile">Status</span><span class="hide-mobile">Follow-up</span><span>Action</span></div><div id="historyRows"></div></div></section>
 
  <section class="view" id="view-documents">
   <div class="sectionhead"><div><h2>Application documents</h2><p>CVs, cover letters, screening answers and job descriptions. Private to your signed-in account, organised by vacancy.</p></div><span class="pill" id="docsCount">0 files</span></div>
@@ -437,9 +437,8 @@ function updateJobDocumentsButton(){renderJobPack();}
 
 function card(j,i,onShortlist=false,shortlistView=false){const hold=visible(j)?preparationBlockers(j)[0]:'';const listing=safeJobUrl(j.url);const sal= j.salaryMin!=null?(j.salaryMax===j.salaryMin?money(j.salaryMin):money(j.salaryMin)+'–'+money(j.salaryMax)):'Not stated';return `<div class="job"><div><div class="jobtop">${i!=null?`<span class="rank">${i+1}</span>`:''}<span class="company">${esc(j.company)}</span>${recruitmentRouteLabel(j)}${safeJobUrl(j.url)?pill(applicationLinkLabel(j),'blue'):''}${pill(j.status,j.status==='Needs verification'?'warning':j.status==='Shortlisted'||j.status==='Approved for preparation'?'good':'')}${onShortlist?pill('Shortlist','blue'):''}${hold?pill(hold,'warning'):''}</div><div class="jobtitle">${listing?`<a class="joblink" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" title="Open the original job listing in a new tab">${esc(j.role)} ↗</a>`:esc(j.role)}</div><div class="meta"><span>⌖ ${esc(j.location)}</span><span>◫ ${esc(j.pattern)}</span><span>▦ ${esc(j.industry)}</span><span>◷ ${dateFmt(j.datePosted)}</span></div><div class="why"><b>Strength:</b> ${esc(j.strengths?.[0]||'Review required')}<br><b>Experience gap:</b> ${esc(careerExperienceGaps(j)[0]||'None confirmed')}</div>${j.reviewFlag?`<div class="tagline">${pill(j.reviewFlag,'warning')}</div>`:''}</div><div class="jobside"><div class="score">${esc(j.fitScore)}<small>/100</small></div><div class="pay">${sal}</div><span class="fineprint">${j.salaryVerified?'verified advertised base':'estimate / unverified · check base'}</span>${listing?`<a class="btn small" href="${esc(listing)}" target="_blank" rel="noopener noreferrer" aria-label="Open ${esc(j.company)} job advert in a new tab">${esc(applicationLinkLabel(j))} ↗</a>`:""}${careersFallback(j)}<button class="btn small" data-open="${esc(j.id)}">Review details</button>${shortlistView?`<button type="button" class="btn small" data-dismiss-vacancy="${esc(j.id)}" aria-label="Dismiss ${esc(j.role)} at ${esc(j.company)}">Dismiss</button>`: ''}</div>${shortlistView?'':alternativeRoleNote(j)}</div>`}
 function followUpItems(){
- const terminal=new Set(['Rejected','Withdrawn','Hired','Do not show']);
  const records=Array.isArray(data?.history)?data.history:[];
- return records.filter(x=>x&&!x.archived&&x.company&&!terminal.has(x.status)&&!/^do not chase/i.test(String(x.nextAction||''))&&(!interviewBooked(x)||(x.interviewDate&&x.interviewDate<TODAY))).map(x=>{
+ return records.filter(x=>inApplicationHistory(x)&&x.company&&!/^do not chase/i.test(String(x.nextAction||''))&&(!interviewBooked(x)||(x.interviewDate&&x.interviewDate<TODAY))).map(x=>{
   const suggested=!x.followUp&&!!followUpISO(x.dateApplied);
   const needsOutcome=interviewBooked(x)&&x.interviewDate&&x.interviewDate<TODAY;const due=x.followUp||followUpISO(x.dateApplied)||(needsOutcome?x.interviewDate:'');
   return {...x,due,suggested,needsOutcome};
@@ -465,7 +464,7 @@ function initialOutreachFor(h){
  return p&&typeof p==='object'&&(p.connection||p.message||p.name)?{job:j,plan:p}:null;
 }
 function applicationOutreachCard(h){
- if(isRejectedApplication(h)||h.archived)return '';
+ if(!inApplicationHistory(h))return '';
  const linked=initialOutreachFor(h);
  if(!linked)return '';
  const p=linked.plan,profile=outreachTarget({channel:'LinkedIn',targetUrl:p.profileUrl}),source=safeJobUrl(p.evidenceUrl);
@@ -545,7 +544,7 @@ function interviewItems(){
  return records.filter(x=>x&&!x.archived&&x.company&&(interviewBooked(x)||x.status==='Interview completed'||x.interviewDate||x.interviewStage||x.interviewOutcome)).map(x=>{
   const date=/^\d{4}-\d{2}-\d{2}$/.test(x.interviewDate||'')?x.interviewDate:'';
   const time=/^([01]\d|2[0-3]):[0-5]\d$/.test(x.interviewTime||'')?x.interviewTime:'';
-  const closed=interviewClosed(x);
+  const closed=interviewClosed(x)||historyGroup(x)==='closed';
   return {...x,eventDate:date,eventTime:time,isPast:closed||!!(date&&date<TODAY),needsTime:!date||!time};
  }).sort((a,b)=>Number(a.isPast)-Number(b.isPast)||(a.eventDate||'9999').localeCompare(b.eventDate||'9999')||(a.eventTime||'99:99').localeCompare(b.eventTime||'99:99')||a.company.localeCompare(b.company));
 }
@@ -621,7 +620,7 @@ function drawInterviews(){
  const scheduled=active.filter(x=>!x.needsTime),today=scheduled.filter(x=>x.eventDate===TODAY),week=scheduled.filter(x=>x.eventDate>TODAY&&x.eventDate<=followUpISO(TODAY,7));
  $('interviewSummary').innerHTML=[['Today',today.length],['Next 7 days',week.length],['Needs date / time',active.filter(x=>x.needsTime).length],['Past / completed',past.length]].map(x=>`<div class="follow-stat"><b>${x[1]}</b><span>${x[0]}</span></div>`).join('');
  const previous=$('interviewTarget').value;
- const targets=data.history.filter(x=>x&&!x.archived&&x.company&&!['Do not show','Rejected','Withdrawn','Hired','Prepared, unconfirmed'].includes(x.status)).sort((a,b)=>a.company.localeCompare(b.company));
+ const targets=data.history.filter(x=>inApplicationHistory(x)&&x.company).sort((a,b)=>a.company.localeCompare(b.company));
  $('interviewTarget').innerHTML='<option value="">Choose an application</option>'+targets.map(x=>`<option value="${esc(x.id)}">${esc(x.company+' — '+(x.role||'Application'))}</option>`).join('');
  if(targets.some(x=>x.id===previous))$('interviewTarget').value=previous;
  const filter=$('interviewFilter').value,q=$('interviewSearch').value.trim().toLowerCase();
@@ -712,26 +711,25 @@ function recruitmentRouteNote(record){
 
 function drawHistory(){
  const query=$('historySearch').value.trim().toLowerCase();
- const history=data.history.filter(h=>inApplicationHistory(h)&&
-  [h.company,h.role,h.status,h.contact,h.responseSummary,h.notes].some(value=>String(value||'').toLowerCase().includes(query)));
- $('historyCount').textContent=history.length+(history.length===1?' application':' applications');
+ const active=data.history.filter(inApplicationHistory);
+ const history=active.filter(h=>[h.company,h.role,h.status,h.contact,h.responseSummary,h.notes].some(value=>String(value||'').toLowerCase().includes(query)));
+ $('historyCount').textContent=(query?history.length+' of ':'')+active.length+' active '+(active.length===1?'application':'applications');
  $('historyRows').innerHTML=history.map(h=>{
-  const rejected=isRejectedApplication(h);
   const link=safeJobUrl(h.url||h.applicationUrl||h.jobUrl);
   const title=esc(h.role||'Role not recorded');
   const role=link?`<a class="joblink" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:title;
-  const detail=rejected?h.responseSummary||'Application closed':h.nextAction||h.responseSummary||h.notes;
-  const advice=rejected?'':recruitmentRouteNote(h);
-  const status=pill(h.status,rejected?'bad':h.status==='Applied'?'good':'warning');
+  const detail=h.nextAction||h.responseSummary||h.notes;
+  const advice=recruitmentRouteNote(h);
+  const status=pill(h.status||'Submitted',h.status==='Applied'?'good':'warning');
   return `<div class="historyrow">
    <div><b>${esc(h.company)}</b> ${recruitmentRouteLabel(h)}<div class="history-mobile-status">${status}</div></div>
    <div>${role}<div class="rowlabel">${esc(String(detail||'').slice(0,180))}</div>
     ${advice?'<div class="tiny">'+esc(advice)+'</div>':''}
     <div class="tiny">${esc([h.contact,h.contactEmail].filter(Boolean).join(' · ')||'Contact not verified')}</div></div>
-   <div class="hide-mobile">${status}</div><div class="hide-mobile">${rejected?'Cancelled':dateFmt(h.followUp)}</div>
+   <div class="hide-mobile">${status}</div><div class="hide-mobile">${dateFmt(h.followUp)}</div>
    <div><button class="btn small" data-open-docs-history="${esc(h.id)}">Files</button> <button class="btn small" data-history="${esc(h.id)}">Edit</button></div>
   </div>`;
- }).join('')||'<div class="empty">No matching history</div>';
+ }).join('')||'<div class="empty">No matching active applications.</div>';
 }
 function followUpISO(startDate,days=7){
  if(!/^\d{4}-\d{2}-\d{2}$/.test(startDate||''))return '';
@@ -1218,16 +1216,54 @@ async function recordPackAction(button){
  }catch(e){alert(e.message||String(e));}
  finally{button.disabled=false;}
 }
-function inApplicationHistory(h){
- return !!h&&!h.archived&&!['Withdrawn','Do not show'].includes(h.status);
+// Keep the private historical register intact. Only recorded submissions and open recruitment stages belong in the active queue.
+const activeHistoryStatuses=new Set(['applied','submitted','application submitted','reported applied','awaiting reply','awaiting response',
+ 'recruiter replied','screening booked','interview','interviewing','interview scheduled','interview completed','final interview',
+ 'offer','offer received','no response','on hold']);
+const closedHistoryStatuses=new Set(['rejected','withdrawn','closed','archived','hired','offer accepted','offer declined','declined','no-go','do not show']);
+function recordedOutcome(record){
+ if(!record)return '';
+ if(isRejectedApplication(record))return 'Rejected';
+ const status=String(record.status||'').trim();
+ if(closedHistoryStatuses.has(status.toLowerCase()))return status;
+ return '';
+}
+function historyOutcome(h){
+ if(!h)return '';
+ const own=recordedOutcome(h);
+ if(own)return own;
+ if(h.archived)return 'Archived';
+ const linked=linkedVacancy(h);
+ return recordedOutcome(linked)||(linked?.archived?'Archived':'');
+}
+function historyGroup(h){
+ if(!h)return 'other';
+ if(historyOutcome(h))return 'closed';
+ const status=String(h.status||'').trim().toLowerCase();
+ if(activeHistoryStatuses.has(status)||!status&&(h.dateApplied||h.isApplied===true))return 'active';
+ return 'other';
+}
+function inApplicationHistory(h){return historyGroup(h)==='active';}
+function matchesArchiveSearch(x,history,query){
+ const job=history&&linkedVacancy(x);
+ return [x.company,x.role,x.status,x.notes,x.contact,x.contactEmail,x.responseSummary,job?.notes,job?.responseSummary,x.archived?'Archived':'',history?historyOutcome(x):''].some(t=>String(t||'').toLowerCase().includes(query));
+}
+function matchesClosedOutcome(h,filter){
+ const outcome=historyOutcome(h).toLowerCase();
+ if(filter==='archived')return h.archived||linkedVacancy(h)?.archived||outcome==='archived';
+ if(filter==='rejected'||filter==='withdrawn')return outcome===filter;
+ if(filter==='otherClosed')return !h.archived&&!linkedVacancy(h)?.archived&&!['rejected','withdrawn','archived'].includes(outcome);
+ return true;
 }
 function archiveRows(records,history){
- const q=($('archiveSearch').value||'').toLowerCase().trim();
- const found=records.filter(x=>[x.company,x.role,x.status,x.notes].some(t=>String(t||'').toLowerCase().includes(q)));
- return found.length?found.sort((a,b)=>String(a.company||'').localeCompare(String(b.company||''))).map(x=>{
-  const label=x.archived?'Archived · '+(x.status||'Not specified'):(x.status||'Excluded');
-  const detail=isRejectedApplication(x)?'Rejected · Follow-ups cancelled':esc(String(x.nextAction||x.notes||x.reviewFlag||'Original outcome preserved').slice(0,200));
-  return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,x.status==='Rejected'?'bad':'')+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+'</div></div>';
+ return records.length?[...records].sort((a,b)=>String(a.company||'').localeCompare(String(b.company||''))).map(x=>{
+  const outcome=history?historyOutcome(x):recordedOutcome(x);
+  const label=x.archived?'Archived · '+(x.status||'Not specified'):(outcome||x.status||'Status unconfirmed');
+  const job=history&&linkedVacancy(x);
+  const detail=esc(String(x.responseSummary||job?.responseSummary||x.notes||job?.notes||x.reviewFlag||x.nextAction||'').slice(0,200));
+  const vacancyDetails=job?'<button class="btn small" data-open="'+esc(job.id)+'">Vacancy details</button>':'';
+  const cancelled=outcome.toLowerCase()==='rejected'?' <span class="tiny">Follow-ups cancelled</span>':'';
+  return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,outcome.toLowerCase()==='rejected'?'bad':'')+cancelled+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+vacancyDetails+'</div></div>';
  }).join(''):'<div class="empty">No matching records.</div>';
 }
 function drawWorkflow(){
@@ -1235,18 +1271,29 @@ function drawWorkflow(){
  const approved=data.jobs.filter(workflowApproved),ready=data.jobs.filter(workflowReady);
  const held=data.jobs.filter(j=>activeVacancy(j)&&[...preparationStatuses,...reviewStatuses].includes(j.status)&&requiresAdditionalApproval(j));
  const live=data.history.filter(inApplicationHistory);
- const archivedHistory=data.history.filter(h=>h.archived||['Rejected','Withdrawn','Do not show'].includes(h.status));
+ const archivedHistory=data.history.filter(h=>historyGroup(h)==='closed');
+ const otherHistory=data.history.filter(h=>historyGroup(h)==='other');
  const recordedOutcomes=new Set(archivedHistory.filter(h=>!h.archived).map(h=>linkedVacancy(h)?.id).filter(Boolean));
  const archivedJobs=data.jobs.filter(j=>j.archived||(!recordedOutcomes.has(j.id)&&
   (isRejectedApplication(j)||['Withdrawn','No-go'].includes(j.status)||vacancyUnavailable(j))));
- const blocks=[['opportunities','All Outstanding',data.jobs.filter(visible).length],['shortlist','Shortlist',top.length],['approved','Preparation & Alex QA',approved.length],['ready','Ready to apply',ready.length],['history','Application History',live.length],['followups','Follow-ups',followUpItems().length],['archive','Rejected / Withdrawn',archivedJobs.length+archivedHistory.length],['settings','Settings & Backup',null]];
+ const blocks=[['opportunities','All Outstanding',data.jobs.filter(visible).length],['shortlist','Shortlist',top.length],['approved','Preparation & Alex QA',approved.length],['ready','Ready to apply',ready.length],['history','Active applications',live.length],['followups','Follow-ups',followUpItems().length],['archive','Closed & archived',archivedJobs.length+archivedHistory.length],['settings','Settings & Backup',null]];
  $('workflowHome').innerHTML=blocks.map((b,i)=>'<button class="workflow-tile" data-goto="'+b[0]+'"><span class="num">'+String(i+1).padStart(2,'0')+' / 08</span><span class="label">'+esc(b[1])+'</span><span class="bottom"><span class="count">'+(b[2]===null?'⚙':b[2])+'</span><span class="arr">↗</span></span></button>').join('');
  const needsHandoff=j=>preparationStatuses.includes(j.status)||!catalogueMatchesReview(j,latestPackReview(j));
  const stageRows=(title,rows)=>rows.length?'<h3>'+title+'</h3>'+sorted(rows).map((j,i)=>card(j,i)).join(''):'';
  $('approvedStageList').innerHTML=(approved.length?stageRows('Sophie’s preparation',approved.filter(needsHandoff))+stageRows('Alex quality assurance',approved.filter(j=>!needsHandoff(j))):'<div class="empty">No packs awaiting preparation or QA.</div>')+(held.length?'<h3>Additional applications awaiting your approval</h3>'+sorted(held).map((j,i)=>card(j,i)).join(''):'');
  $('readyStageList').innerHTML=ready.length?sorted(ready).map((j,i)=>card(j,i)+'<div class="actions" style="padding:0 18px 16px"><button class="btn small" data-open-docs="'+esc(j.id)+'">Open application pack</button><button class="btn small primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>').join(''):'<div class="empty">No prepared applications waiting to be submitted.</div>';
- $('archivedJobCount').textContent=archivedJobs.length+' records';$('archivedHistoryCount').textContent=archivedHistory.length+' records';
- $('archivedJobRows').innerHTML=archiveRows(archivedJobs,false);$('archivedHistoryRows').innerHTML=archiveRows(archivedHistory,true);
+ const query=$('archiveSearch').value.trim().toLowerCase(),filter=$('archiveHistoryFilter').value;
+ const matchingJobs=archivedJobs.filter(j=>matchesArchiveSearch(j,false,query));
+ const matchingHistory=archivedHistory.filter(h=>matchesArchiveSearch(h,true,query)&&matchesClosedOutcome(h,filter));
+ const matchingOther=otherHistory.filter(h=>matchesArchiveSearch(h,true,query));
+ const count=n=>n+(n===1?' record':' records');
+ $('archivedJobCount').textContent=count(matchingJobs.length);
+ $('archivedHistoryCount').textContent=count(matchingHistory.length);
+ $('archivedJobRows').innerHTML=archiveRows(matchingJobs,false);
+ $('archivedHistoryRows').innerHTML=archiveRows(matchingHistory,true);
+ $('otherHistoryGroup').hidden=!otherHistory.length;
+ $('otherHistoryCount').textContent=count(matchingOther.length);
+ $('otherHistoryRows').innerHTML=archiveRows(matchingOther,true);
 }
 async function recordWorkflowApplication(id){
  if(!cloudUser||!cloudEnabled||!await cloudSynchronize()){alert('Sync your private workspace to confirm the released pack.');return;}
@@ -1260,10 +1307,10 @@ async function recordWorkflowApplication(id){
 }
 
 function draw(){reconcileApplications(data);drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
-const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Open the released pack and record your submission after applying.'],history:['Application History','Submitted applications and their outcomes.'],followups:['Follow-ups','Seven-day follow-up planning.'],archive:['Rejected / Withdrawn / Archived','Past records with original outcomes and documents.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
+const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Open the released pack and record your submission after applying.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Seven-day follow-up planning.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
 const pageTrail=[];
 function navSnapshot(){
- const ids=['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter','historySearch','followFilter','followSearch','interviewFilter','interviewSearch','docFilter','docTarget'];
+ const ids=['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter','historySearch','archiveSearch','archiveHistoryFilter','followFilter','followSearch','interviewFilter','interviewSearch','docFilter','docTarget'];
  return {view:activeView,scroll:window.scrollY||0,filters:ids.map(id=>{const el=$(id);return el?[id,el.type==='checkbox'?el.checked:el.value]:null;}).filter(Boolean)};
 }
 function navigate(v,restore=null){
@@ -1600,7 +1647,7 @@ let form=`<form id="editForm"><div class="formgrid">${field('Company','company',
  editForm.addEventListener('input',()=>{editForm.dataset.dirty='yes';});
  editForm.addEventListener('change',()=>{editForm.dataset.dirty='yes';});
  editForm.onsubmit=e=>saveVacancyEdit(e,opened,v);$('detailBack').classList.add('show')}
-function openHistory(id){modalType='history';const h=id?data.history.find(x=>x.id===id):null;activeEdit=id;const v=h||{company:'',status:'Reported applied',dateApplied:'',role:'',contact:'',followUp:'',notes:''};$('drawerEyebrow').textContent='APPLICATION HISTORY';$('drawerTitle').textContent=h?h.company:'Record past application / exclusion';$('drawerSub').textContent=isRejectedApplication(v)?'Rejected · Follow-ups cancelled':'Application progress and correspondence';$('drawerBody').innerHTML=`${h?applicationOutreachCard(h):''}<form id="histForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${choose('Recorded status','status',v.status,['Applied','Awaiting reply','Recruiter replied','Screening booked','Interview scheduled','Interview completed','Final interview','Offer','Hired','No response','On hold','Reported applied','Prepared, unconfirmed','Rejected','Do not show','Interview','Withdrawn'])}${field('Role','role',v.role,true)}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${field('Application date','dateApplied',v.dateApplied,'date')}${field('Follow-up date','followUp',v.followUp,'date')}${field('Contact person','contact',v.contact,true)}${field('Verified contact email','contactEmail',v.contactEmail||'', 'email',true)}${field('Contact evidence / verification','contactEvidence',v.contactEvidence||'', 'text',true)}${field('Contact source URL','contactSource',v.contactSource||'', 'text',true)}${field('Last response date','lastResponseAt',v.lastResponseAt||'','date')}${area('Recruiter / employer response','responseSummary',v.responseSummary||'')}${area('Next action','nextAction',v.nextAction||'')}${area('Notes / evidence','notes',v.notes)}
+function openHistory(id){modalType='history';const h=id?data.history.find(x=>x.id===id):null;activeEdit=id;const v=h||{company:'',status:'Reported applied',dateApplied:'',role:'',contact:'',followUp:'',notes:''};$('drawerEyebrow').textContent='APPLICATION HISTORY';$('drawerTitle').textContent=h?h.company:'Record past application / exclusion';$('drawerSub').textContent=isRejectedApplication(v)?'Rejected · Follow-ups cancelled':'Application progress and correspondence';$('drawerBody').innerHTML=`${h?applicationOutreachCard(h):''}<form id="histForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${choose('Recorded status','status',v.status,[...new Set(['Applied','Awaiting reply','Recruiter replied','Screening booked','Interview scheduled','Interview completed','Final interview','Offer','Hired','No response','On hold','Reported applied','Prepared, unconfirmed','Rejected','Do not show','Interview','Withdrawn','Closed',v.status].filter(Boolean))])}${field('Role','role',v.role,true)}${choose('Hiring organisation type','recruitmentRoute',recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${field('Application date','dateApplied',v.dateApplied,'date')}${field('Follow-up date','followUp',v.followUp,'date')}${field('Contact person','contact',v.contact,true)}${field('Verified contact email','contactEmail',v.contactEmail||'', 'email',true)}${field('Contact evidence / verification','contactEvidence',v.contactEvidence||'', 'text',true)}${field('Contact source URL','contactSource',v.contactSource||'', 'text',true)}${field('Last response date','lastResponseAt',v.lastResponseAt||'','date')}${area('Recruiter / employer response','responseSummary',v.responseSummary||'')}${area('Next action','nextAction',v.nextAction||'')}${area('Notes / evidence','notes',v.notes)}
 <div class="interview-form-heading" id="interviewFields"><h3>Interview / screening details</h3><p class="tiny">Enter UK local date and time. Set the recorded status to Screening booked or Interview scheduled to move it into the Interviews centre.</p></div>
 ${choose('Interview stage','interviewStage',v.interviewStage||'', ['', 'Telephone screening','Recruiter screening','First interview','Hiring manager interview','Technical / presentation','Final interview','Other'])}
 ${choose('Format','interviewFormat',v.interviewFormat||'', ['', 'Telephone','Google Meet','Microsoft Teams','Zoom','Other video','Face-to-face','Other'])}
@@ -2018,5 +2065,5 @@ document.addEventListener('click',e=>{
  const history=e.target.closest('[data-open-docs-history]');
  if(history){openDocumentsFor('history',history.dataset.openDocsHistory);}
 });
-load();$('archiveSearch').addEventListener('input',drawWorkflow);document.querySelectorAll('.nav button').forEach(n=>n.onclick=()=>navigate(n.dataset.view));document.addEventListener('click',e=>{const b=e.target.closest('[data-open]')||(!e.target.closest('a,button,input,select,textarea')?e.target.closest('.job')?.querySelector('[data-open]'):null);if(b){try{openJob(b.dataset.open)}catch(err){console.error('Unable to open vacancy',err);alert('Could not open vacancy details. Please refresh the page and try again. Error: '+err.message)}return}const m=e.target.closest('[data-metric]');if(m){const n=Number(m.dataset.metric);if(n===2){navigate('shortlist');return}if(n===4){navigate('followups');return}if(n===5){navigate('interviews');return}['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter'].forEach(id=>{const el=$(id);if(el)el.value='any'});$('searchInput').value='';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;if(n===1)$('salaryFilter').value='criteria';if(n===3){$('statusFilter').value='any';$('hideNeeds').checked=false;drawJobs();$('jobList').innerHTML=sorted(groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j)))).map((j,i)=>card(j,i)).join('')||'<div class="empty">No vacancies currently need verification.</div>';$('resultsCount').textContent=groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j))).length+' employers requiring checks';navigate('opportunities');return}drawJobs();navigate('opportunities');return}const iv=e.target.closest('[data-edit-interview]');if(iv){editInterview(iv.dataset.editInterview);return}const h=e.target.closest('[data-history]');if(h){openHistory(h.dataset.history);return}const v=e.target.closest('[data-goto]');if(v)navigate(v.dataset.goto)});$('addBtn').onclick=()=>openJob();$('addHistoryBtn').onclick=()=>openHistory();$('closeDocumentPreview').onclick=closeDocumentPreview;$('documentPreviewBack').onclick=e=>{if(e.target===$('documentPreviewBack'))closeDocumentPreview();};$('closeDrawer').onclick=closeModal;$('backDrawerBtn').onclick=closeModal;$('backPageBtn').onclick=goBackPage;$('detailBack').onclick=e=>{if(e.target===$('detailBack'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('documentPreviewBack').hidden)closeDocumentPreview();else closeModal();}});['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter'].forEach(id=>$(id).addEventListener('input',drawJobs));$('resetFilters').onclick=()=>{$('searchInput').value='';$('salaryFilter').value='any';$('patternFilter').value='any';$('industryFilter').value='any';$('dateFilter').value='any';$('statusFilter').value='any';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;$('sortFilter').value='fit';drawJobs()};$('historySearch').oninput=drawHistory;$('followFilter').onchange=drawFollowUps;$('followSearch').oninput=drawFollowUps;$('interviewFilter').onchange=drawInterviews;$('interviewSearch').oninput=drawInterviews;$('bookInterview').onclick=()=>{const id=$('interviewTarget').value;if(!id){alert('Choose an application first.');return;}editInterview(id)};$('exportBtn').onclick=exportJson;$('exportJson').onclick=exportJson;$('exportCsv').onclick=exportCsv;$('syncFeedBtn').onclick=syncPublishedFeed;$('importJson').onclick=()=>$('fileInput').click();$('importHistoryBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{importFile(e.target.files[0]);e.target.value=''};document.body.dataset.workflowView='overview';draw();initPrivateCloud();
+load();$('archiveSearch').addEventListener('input',drawWorkflow);$('archiveHistoryFilter').addEventListener('change',drawWorkflow);document.querySelectorAll('.nav button').forEach(n=>n.onclick=()=>navigate(n.dataset.view));document.addEventListener('click',e=>{const b=e.target.closest('[data-open]')||(!e.target.closest('a,button,input,select,textarea')?e.target.closest('.job')?.querySelector('[data-open]'):null);if(b){try{openJob(b.dataset.open)}catch(err){console.error('Unable to open vacancy',err);alert('Could not open vacancy details. Please refresh the page and try again. Error: '+err.message)}return}const m=e.target.closest('[data-metric]');if(m){const n=Number(m.dataset.metric);if(n===2){navigate('shortlist');return}if(n===4){navigate('followups');return}if(n===5){navigate('interviews');return}['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter'].forEach(id=>{const el=$(id);if(el)el.value='any'});$('searchInput').value='';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;if(n===1)$('salaryFilter').value='criteria';if(n===3){$('statusFilter').value='any';$('hideNeeds').checked=false;drawJobs();$('jobList').innerHTML=sorted(groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j)))).map((j,i)=>card(j,i)).join('')||'<div class="empty">No vacancies currently need verification.</div>';$('resultsCount').textContent=groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j))).length+' employers requiring checks';navigate('opportunities');return}drawJobs();navigate('opportunities');return}const iv=e.target.closest('[data-edit-interview]');if(iv){editInterview(iv.dataset.editInterview);return}const h=e.target.closest('[data-history]');if(h){openHistory(h.dataset.history);return}const v=e.target.closest('[data-goto]');if(v)navigate(v.dataset.goto)});$('addBtn').onclick=()=>openJob();$('addHistoryBtn').onclick=()=>openHistory();$('closeDocumentPreview').onclick=closeDocumentPreview;$('documentPreviewBack').onclick=e=>{if(e.target===$('documentPreviewBack'))closeDocumentPreview();};$('closeDrawer').onclick=closeModal;$('backDrawerBtn').onclick=closeModal;$('backPageBtn').onclick=goBackPage;$('detailBack').onclick=e=>{if(e.target===$('detailBack'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('documentPreviewBack').hidden)closeDocumentPreview();else closeModal();}});['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter'].forEach(id=>$(id).addEventListener('input',drawJobs));$('resetFilters').onclick=()=>{$('searchInput').value='';$('salaryFilter').value='any';$('patternFilter').value='any';$('industryFilter').value='any';$('dateFilter').value='any';$('statusFilter').value='any';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;$('sortFilter').value='fit';drawJobs()};$('historySearch').oninput=drawHistory;$('followFilter').onchange=drawFollowUps;$('followSearch').oninput=drawFollowUps;$('interviewFilter').onchange=drawInterviews;$('interviewSearch').oninput=drawInterviews;$('bookInterview').onclick=()=>{const id=$('interviewTarget').value;if(!id){alert('Choose an application first.');return;}editInterview(id)};$('exportBtn').onclick=exportJson;$('exportJson').onclick=exportJson;$('exportCsv').onclick=exportCsv;$('syncFeedBtn').onclick=syncPublishedFeed;$('importJson').onclick=()=>$('fileInput').click();$('importHistoryBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{importFile(e.target.files[0]);e.target.value=''};document.body.dataset.workflowView='overview';draw();initPrivateCloud();
 </script></body></html>
