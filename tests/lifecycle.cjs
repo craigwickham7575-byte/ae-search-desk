@@ -107,3 +107,87 @@ test('Two-device readback preserves a pending final across stale copies and clos
  assert.equal(a.tasks().length,0);assert.equal(b.tasks().length,0);assert.equal(db.content.history.length,1);
  assert.equal(db.content.history[0].responseSummary,'Invitation');assert.ok(n>1);
 });
+test('An agreed final chase later than both safety floors survives draft save and merge',()=>{
+ const prior={lastFollowUpAt:'2024-03-06',followUpCount:1,followUp:'2024-03-23'};
+ const {c,h,tasks,run}=fixture(prior);
+ const before=clone(run('data'));
+ assert.equal(tasks()[0].due,prior.followUp);
+ assert.ok(c.lifeTaskEdit(h(),tasks()[0],{body:'Draft for review',channel:'Email'}));
+ const merged=c.mergedWorkspace(before,run('data'));
+ assert.equal(merged.history[0].followUp,prior.followUp);
+ assert.equal(merged.jobs[0].followUp,prior.followUp);
+ assert.equal(c.lifeTasks(merged.history[0])[0].due,prior.followUp);
+});
+test('A stale vacancy edit cannot restore a chase, or rewind a confirmed booking',()=>{
+ const {c,run,h,tasks,change}=fixture({followUp:'2024-03-03'});
+ const stale=clone(run('data'));
+ for(const item of [stale.jobs[0],stale.history[0]]){item.editedAt='2099-01-01';item.notes='Unrelated newer note';}
+ function check(due,status){
+  const live=run('data');
+  for(const [remote,local] of [[stale,live],[live,stale]]){
+   const w=c.mergedWorkspace(clone(remote),clone(local));
+   assert.equal(w.history[0].status,status);
+   assert.equal(w.jobs[0].status,status);
+   assert.equal(w.history[0].followUp,due);
+   assert.equal(w.jobs[0].followUp,due);
+   assert.equal(w.jobs[0].notes,'Unrelated newer note');
+   assert.equal(w.jobs[0].preparationRequestedAt,'2024-02-22');
+  }
+ }
+ assert.ok(c.lifeAction(h(),tasks()[0].id,'2024-03-06'));check('2024-03-13','Applied');
+ assert.ok(c.lifeAction(h(),tasks()[0].id,null));check('','Applied');
+ change({status:'Interview scheduled',interviewDate:'2024-03-12',interviewTime:'09:30',interviewStage:'First interview'});
+ check('','Interview scheduled');
+ for(const status of ['Approved for preparation','Awaiting Alex QA','Ready for Application','Rejected','Withdrawn']){
+  const w=clone(run('data')),j=w.jobs[0];
+  Object.assign(j,{status,followUp:'',packReviewLog:[{decision:'prepared',fileIds:['synthetic-a','synthetic-b']}]});
+  const before=clone(j);
+  c.syncLifecycleVacancies(w);
+  assert.deepEqual(j,before);
+ }
+});
+test('A scheduler write survives a newer unrelated note only for the same live booking',()=>{
+ const {c,run,h,change}=fixture({interviewPrep:''});
+ change({status:'Interview scheduled',interviewDate:'2024-03-12',interviewTime:'09:30',interviewStage:'First interview'});
+ const prepared=clone(run('data'));
+ const prep='INTERVIEW PREPARATION | 2024-03-12 09:30 | First interview\n'+'Synthetic preparation. '.repeat(30);
+ Object.assign(prepared.history[0],{interviewPrep:prep,editedAt:'2098-12-01'});
+ change({notes:'Unrelated note'});h().editedAt='2099-01-01';
+ for(const [remote,local] of [[prepared,run('data')],[run('data'),prepared]]){
+  const merged=c.mergedWorkspace(clone(remote),clone(local)).history[0];
+  assert.equal(merged.interviewPrep,prep);
+  assert.equal(c.currentInterview(merged).interviewPrep,prep);
+  assert.equal(merged.notes,'Unrelated note');
+ }
+ change({interviewDate:'2024-03-13'});
+ const moved=c.mergedWorkspace(prepared,run('data')).history[0];
+ assert.equal(moved.interviewDate,'2024-03-13');assert.equal(moved.interviewPrep,'');
+});
+test('Follow-up research survives newer notes, and a new assessment invalidates draft approval',()=>{
+ const {c,run,h,tasks,change}=fixture({followUp:'2024-03-03'});
+ const researched=clone(run('data')),t=tasks()[0];
+ const current={forStatus:'Applied',forDue:t.due,channel:'Email',body:'Synthetic draft',ready:true,
+   recipient:'Example',recommendation:'Check the thread',preparedAt:'2024-03-01',forTaskId:t.id};
+ Object.assign(researched.history[0],{followUpPlan:current,editedAt:'2024-03-01'});
+ change({notes:'Unrelated note'});h().editedAt='2099-01-01';
+ for(const [remote,local] of [[researched,run('data')],[run('data'),researched]]){
+  const merged=c.mergedWorkspace(clone(remote),clone(local)).history[0];
+  assert.equal(c.lifeDraftPlan(merged,t).body,current.body);
+  assert.equal(merged.notes,'Unrelated note');
+ }
+ h().followUpPlan={...current,forTaskId:'other-stage'};
+ assert.equal(c.lifeDraftPlan(h(),t),null);
+ delete h().followUpPlan.forTaskId;
+ assert.equal(c.lifeDraftPlan(h(),t).body,current.body);
+ h().followUpPlan=current;
+ const d={channel:'Email',body:current.body,subject:'Synthetic',approvedAt:'2024-03-01'};
+ d.approvalKey=c.draftReviewKey(h(),t,d);
+ assert.ok(c.lifeTaskEdit(h(),t,d));
+ assert.ok(c.lifeDraftApproved(h(),tasks()[0]));
+ h().followUpPlan={...current,ready:false,recommendation:'Reply detected, review the correspondence.'};
+ assert.equal(c.lifeDraftApproved(h(),tasks()[0]),false);
+ assert.ok(c.lifeAction(h(),tasks()[0].id,null));
+ const closed=c.mergedWorkspace(researched,run('data')).history[0];
+ assert.equal(c.lifeTasks(closed).length,0);
+ assert.equal(closed.followUpPlan.cancelled,true);
+});

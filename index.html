@@ -516,7 +516,8 @@ function lifeRoutine(h,legacy=false){
  if(count){
   // A historical count without a sent date cannot establish a safe interval.
   if(!sent)return [];
-  const due=[followUpISO(applied,14),followUpISO(sent,7)].sort().pop();
+  // A previously agreed later date must survive the first draft save.
+  const due=[followUpISO(applied,14),followUpISO(sent,7),legacy?lifeDay(h.followUp):''].sort().pop();
   return [lifeTask(h,'application',2,due,{after:sent})];
  }
  // Retain explicitly agreed legacy dates. All new submissions use seven calendar days.
@@ -644,7 +645,7 @@ function lifeAction(h,id,sentDate){
  const next=structuredClone(h),remaining=tasks.filter(t=>t.id!==id);
  const routine=task.kind!=='thanks';
  const label=lifeLabel(task);
- const plan=routine?currentFollowUpPlan({...h,due:task.due}):null;
+ const plan=routine?currentFollowUpPlan({...h,due:task.due,task}):null;
  const approved=lifeDraftApproved(h,task);
  lifeLog(next,sent?'Completed':'Dismissed',{taskId:id,stageId:task.stageId,label,finished:true,due:task.due,dueAt:task.dueAt||'',
   sentDate:sent?sentDate:'',draft:task.draft||null,approved:!!approved,plan,number:task.number,kind:task.kind,
@@ -690,7 +691,7 @@ document.addEventListener('click',e=>{
 
 function currentFollowUpPlan(x){
  const p=x.followUpPlan;
- if(!p||typeof p!=='object'||p.cancelled||p.forStatus!==x.status||String(p.forDue||'')!==String(x.due||'')||String(p.forResponseAt||'')!==String(x.lastResponseAt||'')||String(p.forLastSentAt||'')!==String(x.lastFollowUpAt||''))return null;
+ if(!p||typeof p!=='object'||p.cancelled||p.forTaskId&&p.forTaskId!==x.task?.id||p.forStatus!==x.status||String(p.forDue||'')!==String(x.due||'')||String(p.forResponseAt||'')!==String(x.lastResponseAt||'')||String(p.forLastSentAt||'')!==String(x.lastFollowUpAt||''))return null;
  return p;
 }
 function outreachTarget(p){
@@ -766,7 +767,7 @@ function thankYouDraft(h,stage,channel='Email'){
 }
 function lifeDraftPlan(h,task){
  if(task.kind==='thanks')return null;
- const p=currentFollowUpPlan({...h,due:task.due});
+ const p=currentFollowUpPlan({...h,due:task.due,task});
  return p&&!p.cancelled?p:null;
 }
 function suggestedLifeDraft(h,task,channel){
@@ -790,7 +791,8 @@ function draftReviewKey(h,task,d){
  const p=lifeDraftPlan(h,task);
  return JSON.stringify([h.id,h.company,h.role,h.status,h.contact,h.contactEmail,h.lastResponseAt,h.lastFollowUpAt,
   task.id,task.kind,task.number,task.due,task.stageId,s?.interviewPerson,s?.interviewEmail,s?.completedAt,
-  s?.discussion,s?.evidence,s?.nextSteps,p?.recipient,p?.channel,p?.targetUrl,p?.body,d.channel,d.subject,d.body]);
+  s?.discussion,s?.evidence,s?.nextSteps,p?.recipient,p?.channel,p?.targetUrl,p?.body,d.channel,d.subject,d.body,
+  ...(p?[p.forTaskId,p.ready,p.recommendation,p.evidence,p.evidenceUrl,p.preparedAt]:[])]);
 }
 function lifeDraftApproved(h,task){
  const d=task?.draft;
@@ -913,7 +915,7 @@ function lifeSummary(h){
 }
 function lifePlanInfo(h,task){
  if(task.kind==='thanks')return '<p class="tiny">Review within 24 hours of the interview ending. Private debrief notes stay out of the draft.</p>';
- const p=currentFollowUpPlan({...h,due:task.due});
+ const p=currentFollowUpPlan({...h,due:task.due,task});
  if(!p)return '';
  const source=safeJobUrl(p.evidenceUrl),url=outreachTarget(p);
  return `<details class="life-info"><summary>Contact research and recommendation</summary>
@@ -2105,9 +2107,32 @@ function matchesClosedOutcome(h,filter){
 function applicationCycle(r){
  return verificationDate(r?.reactivatedAt)||0;
 }
+// The scheduled tasks write only the flat fields. An unrelated note from a
+// stale tab must not discard a verified plan or preparation for this booking.
+function preserveScheduledWork(merged,other){
+ if(applicationCycle(merged)!==applicationCycle(other)||merged.archived||recordedOutcome(merged))return merged;
+ if(interviewBooked(merged)&&merged.status===other.status){
+  const current=currentInterview(merged),prior=currentInterview(other);
+  if(current&&prior&&current.id===prior.id&&!current.retiredAt&&!current.completedAt&&
+     current.prepRequestedAt===prior.prepRequestedAt&&
+     ['interviewDate','interviewTime','interviewStage'].every(k=>merged[k]===other[k])){
+   const marker='INTERVIEW PREPARATION | '+merged.interviewDate+' '+merged.interviewTime+' | '+(merged.interviewStage||merged.status)+'\n';
+   const prep=other.interviewPrep||'',previous=merged.interviewPrep||'';
+   if(typeof prep==='string'&&prep.startsWith(marker)&&(!previous||prep.startsWith(previous)&&prep.length>previous.length))merged.interviewPrep=prep;
+  }
+ }
+ if(!other.followUpPlan||lifeReason(merged)!==lifeReason(other)||/^do not chase/i.test(merged.nextAction||''))return merged;
+ const queue=Array.isArray(merged.reminders)?merged.reminders:lifeRoutine(merged,true);
+ const task=queue.find(t=>t&&t.kind!=='thanks'&&t.context===lifeReason(merged));
+ if(!task||merged.lifecycleLog?.some(e=>e.finished&&e.taskId===task.id))return merged;
+ const scope={...merged,due:task.due,task};
+ const current=currentFollowUpPlan(scope),prior=currentFollowUpPlan({...scope,followUpPlan:other.followUpPlan});
+ if(prior&&(!current||(verificationDate(prior.preparedAt)||0)>(verificationDate(current.preparedAt)||0)))merged.followUpPlan=prior;
+ return merged;
+}
 function lifeMerge(a,b,winner){
  const other=winner===a?b:a;
- if(![a,b].some(r=>Array.isArray(r.lifecycleLog)||Array.isArray(r.interviews)))return winner;
+ if(![a,b].some(r=>Array.isArray(r.lifecycleLog)||Array.isArray(r.interviews)))return preserveScheduledWork({...winner},other);
  const merged={...other,...winner};
  const sameCycle=applicationCycle(a)===applicationCycle(b);
  const decisions=h=>(h.lifecycleLog||[]).filter(e=>e&&/^(Response recorded|Status changed|Reminders cancelled|Interview booked|Interview updated|Interview completed|Application progressed|Application reactivated)$/.test(e.type));
@@ -2162,9 +2187,10 @@ function lifeMerge(a,b,winner){
   }
   if(merged.archived||recordedOutcome(merged))active.clear();
   lifeSchedule(merged,[...active.values()]);
-  if(finished.some(e=>e.kind!=='thanks')&&!currentFollowUpPlan({...merged,due:merged.followUp}))lifePlanRetire(merged);
+  const task=merged.reminders.find(t=>t.kind!=='thanks');
+  if(finished.some(e=>e.kind!=='thanks')&&!currentFollowUpPlan({...merged,due:merged.followUp,task}))lifePlanRetire(merged);
  }
- return merged;
+ return preserveScheduledWork(merged,other);
 }
 function canReactivateApplication(h){
  if(!h?.id||historyGroup(h)!=='closed')return false;
@@ -2868,6 +2894,25 @@ function sameJson(a,b){
  const keys=Object.keys(a);
  return keys.length===Object.keys(b).length&&keys.every(k=>Object.hasOwn(b,k)&&sameJson(a[k],b[k]));
 }
+// History and vacancy timestamps can have different winners. Publish only
+// unambiguous lifecycle decisions on a submitted, still-active linked vacancy.
+function syncLifecycleVacancies(workspace){
+ const pairs=new Map();
+ for(const h of workspace.history){
+  if(h.archived)continue;
+  const job=linkedVacancy(h,workspace);
+  if(!job||job.archived||recordedOutcome(job)||!activeHistoryStatuses.has(String(job.status||'').toLowerCase())||
+     applicationCycle(job)!==applicationCycle(h))continue;
+  pairs.set(job,pairs.has(job)?null:h);
+ }
+ for(const [job,h] of pairs){
+  if(!h?.lifecycleLog?.length||!Array.isArray(h.reminders)||!h.status)continue;
+  if(job.status!==h.status&&!lifeSubmitted(job)&&!h.lifecycleLog.some(e=>e.previous?.status===job.status))continue;
+  job.status=h.status;
+  job.followUp=h.followUp||'';
+  if(recordedOutcome(h))job.isApplied=false;
+ }
+}
 function mergedWorkspace(cloudData,localData,baseJobs){
  const deleted=[...(Array.isArray(cloudData?.deletedHistoryCompanies)?cloudData.deletedHistoryCompanies:[]),...(Array.isArray(localData?.deletedHistoryCompanies)?localData.deletedHistoryCompanies:[])].filter(x=>typeof x==='string'&&x.trim());
  const merged={...localData,...cloudData,jobs:[],history:[],updatedAt:TODAY,deletedHistoryCompanies:[...new Set(deleted)]};
@@ -2903,6 +2948,7 @@ function mergedWorkspace(cloudData,localData,baseJobs){
  if(damagedHistory&&merged.history.length<cloudHistory.length)
   throw new Error('Cloud has '+damagedHistory+' damaged application-history entries. Sync stopped to protect records. Restore from another browser or a JSON backup.');
  reconcileApplications(merged);
+ syncLifecycleVacancies(merged);
  return merged;
 }
 let cloudSyncInFlight=null, lastSyncBase=null;
