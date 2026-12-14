@@ -244,7 +244,7 @@ def main():
         "schemaVersion": 1, "generatedAt": NOW.isoformat(timespec="seconds"),
         "providers": sources, "warnings": warnings, "freshnessDays": DISCOVERY_DAYS,
         "purpose": "Unverified leads; OTE and salary estimates never equal verified base",
-        "jobs": unique[:250]
+        "jobs": unique
     }
     OUT.parent.mkdir(parents=True, exist_ok=True)
     OUT.write_text(json.dumps(payload, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
