@@ -89,7 +89,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 #view-history>.notice,#view-shortlist>.rules,#view-opportunities>.rules{display:none}
 @media(max-width:980px){.workflow-home{grid-template-columns:repeat(2,minmax(0,1fr))}}@media(max-width:600px){.main{padding:15px!important}.workflow-home{gap:10px}.workflow-tile{min-height:142px;padding:16px}.workflow-tile .label{font-size:15px}.workflow-archive-card{display:block}.workflow-archive-card>*{margin:6px 0}}@media(max-width:360px){.workflow-home{grid-template-columns:1fr}}
 </style></head>
-<body><div class="app"><aside class="sidebar"><div class="logo"><div class="mark">AE</div><div><b>Search Desk</b><small>Career command centre</small></div></div><nav class="nav" id="nav"><button data-view="overview" class="active">▦ &nbsp; Overview</button><button data-view="opportunities">▤ &nbsp; Vacancies</button><button data-view="shortlist">☆ &nbsp; Shortlist</button><button data-view="history">◷ &nbsp; Application history</button><button data-view="followups">◴ &nbsp; Follow-ups</button><button data-view="interviews">▣ &nbsp; Interviews</button><button data-view="documents">▣ &nbsp; Documents</button><button data-view="settings">⚙ &nbsp; Settings & backup</button></nav><div class="sidebar-bottom"><strong>Approval-first workflow</strong><span>Discovery → shortlist → Craig’s approval → Sophie’s preparation → Alex QA → ready to apply. No automated submissions or recruiter contact.</span></div></aside>
+<body><div class="app"><aside class="sidebar"><div class="logo"><div class="mark">AE</div><div><b>Search Desk</b><small>Career command centre</small></div></div><nav class="nav" id="nav"><button data-view="overview" class="active">▦ &nbsp; Overview</button><button data-view="opportunities">▤ &nbsp; Vacancies</button><button data-view="shortlist">☆ &nbsp; Shortlist</button><button data-view="history">◷ &nbsp; Application history</button><button data-view="followups">◴ &nbsp; Follow-ups</button><button data-view="interviews">▣ &nbsp; Interviews</button><button data-view="documents">▣ &nbsp; Documents</button><button data-view="settings">⚙ &nbsp; Settings & backup</button></nav><div class="sidebar-bottom"><strong>Approval-first workflow</strong><span>Discovery → shortlist → Craig’s approval → Sophie’s preparation → Alex QA → Craig’s release → ready to apply. No automated submissions or recruiter contact.</span></div></aside>
 <main class="main">
  <div class="topline"><div><button class="btn small" type="button" id="backPageBtn" disabled style="margin-bottom:10px">← Back</button><div class="eyebrow">ACCOUNT EXECUTIVE / CAREER STRATEGY</div><h1 id="pageTitle">Your next AE role, organised.</h1><p class="subtitle" id="pageSubtitle">A focused, evidence-led search across industries. Salary means guaranteed base, not OTE.</p></div><div class="actions"><button class="btn mint" type="button" id="syncFeedBtn">↻ Load new leads</button><button class="btn" id="exportBtn">⇩ Export backup</button><button class="btn primary" id="addBtn">＋ Add vacancy</button></div></div>
 <div class="workflow-tools"><button class="btn small" data-goto="overview">⌂ Home</button><button class="btn small" data-goto="interviews">Interviews</button><button class="btn small" data-goto="documents">Documents</button><button class="btn small" data-goto="settings">Settings</button></div>
@@ -100,7 +100,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
  <section class="view" id="view-shortlist"><div class="rules"><div><strong>Your five highest-fit researched opportunities</strong><p>Ranked by overall fit and readiness, not by the highest advertised OTE.</p></div><span class="pill">Preparing is not submitting</span></div><div class="sectionhead"><div><h2>Prioritised shortlist</h2><p>Up to five researched roles, ranked by fit. When a role leaves, the next eligible vacancy moves up from All Outstanding.</p></div><span class="pill" id="shortCount"></span></div><p class="tiny" id="shortlistFeedback" role="status" aria-live="polite"></p><div class="panel" id="shortList"></div></section>
 
 
- <section class="view" id="view-approved"><div class="flow-page-head"><div><h2>Preparation &amp; Alex QA</h2><p>Open a vacancy to record Sophie’s handoff or Alex’s review decision.</p></div></div><div class="panel" id="approvedStageList"></div></section>
+ <section class="view" id="view-approved"><div class="flow-page-head"><div><h2>Preparation &amp; Alex QA</h2><p>Record Sophie’s handoff. Craig confirms release after Alex’s independent assessment.</p></div></div><div class="panel" id="approvedStageList"></div></section>
  <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Open the released pack, then record submission once you have applied.</p></div></div><div class="panel" id="readyStageList"></div></section>
  <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Closed &amp; archived applications</h2><p>Review past outcomes, correspondence and application files.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Application outcomes and archived history</h3><div class="actions"><select id="archiveHistoryFilter" class="sortselect" aria-label="Filter closed applications by outcome"><option value="any">All outcomes</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option><option value="otherClosed">Other closed outcomes</option></select><span class="pill" id="archivedHistoryCount"></span></div></div><div class="panel" id="archivedHistoryRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div id="otherHistoryGroup"><div class="sectionhead" style="margin-top:20px"><h3>Other history</h3><span class="pill" id="otherHistoryCount"></span></div><p class="tiny">Records awaiting confirmation of submission or recruitment progress.</p><div class="panel" id="otherHistoryRows"></div></div></section>
  <section class="view" id="view-followups">
@@ -1207,7 +1207,14 @@ async function withReleaseDeadline(request){
  const timeout=new Promise((_,reject)=>{timer=setTimeout(()=>reject(new Error('Server confirmation timed out. The pack remains on hold.')),8000)});
  try{return await Promise.race([request,timeout])}finally{clearTimeout(timer)}
 }
-async function checkReleasedBytes(j,docs){
+function matchesReleaseProof(proof,owner,j,handoff,review){
+ return !!(owner&&proof?.approved===true&&proof.owner_id===owner&&proof.release_by===owner&&proof.job_id===j.id&&
+  j.preparationRequestedAt&&proof.approval===j.preparationRequestedAt&&proof.revision===review.tailoringRef&&
+  review.reviewNote?.trim?.()&&proof.review_reference===review.reviewNote&&
+  typeof proof.manifest==='string'&&/^[a-f0-9]{64}$/.test(proof.manifest)&&
+  sameJson(proof.handoff,handoff)&&sameJson(proof.decision,review));
+}
+async function checkReleasedBytes(j,docs,expectedManifest){
  const review=latestPackReview(j),owner=cloudUser?.id,read=Symbol();
  packReceipts.delete(j.id);packReads.set(j.id,read);
  try{
@@ -1217,10 +1224,8 @@ async function checkReleasedBytes(j,docs){
   const files=await withReleaseDeadline(readPackHashes(j,review.fileIds,docs));
   if(!sameJson(files,review.files))return false;
   const {data:proof,error}=await withReleaseDeadline(cloudClient.rpc('ae_confirm_pack',{p_job:j.id}));
-  if(error||!proof||proof.approved!==true||proof.owner_id!==owner||proof.job_id!==j.id||
-     !j.preparationRequestedAt||proof.approval!==j.preparationRequestedAt||proof.revision!==review.tailoringRef||
-     typeof proof.manifest!=='string'||!/^[a-f0-9]{64}$/.test(proof.manifest)||
-     !sameJson(proof.handoff,j.packReviewLog.at(-2))||!sameJson(proof.decision,review)||
+  if(error||!matchesReleaseProof(proof,owner,j,j.packReviewLog.at(-2),review)||
+     (expectedManifest!==undefined&&proof.manifest!==expectedManifest)||
      !sameJson(proof.decision.files,files)||!cloudEnabled||cloudUser?.id!==owner||releaseSyncOwner!==owner||
      packReads.get(j.id)!==read||key!==receiptKey(j,review)||!catalogueMatchesReview(j,review))return false;
   packReceipts.set(j.id,key);
@@ -1229,23 +1234,24 @@ async function checkReleasedBytes(j,docs){
  finally{if(packReads.get(j.id)===read)packReads.delete(j.id)}
 }
 // Never put the proposed pass in the browser workspace or its retry queue.
-// Compare and swap only the server's current, exact handoff. A distinct RPC must verify the stored decision.
+// The owner must release the exact reviewed revision. Ordinary workspace sync cannot issue a release.
 async function requestRelease(current,event){
- const owner=cloudUser?.id,id=current.id;
+ const owner=cloudUser?.id,id=current.id,prepared=structuredClone(current);
  const unchanged=()=>cloudEnabled&&owner&&cloudUser?.id===owner&&releaseSyncOwner===owner&&
-  data.jobs.find(j=>j.id===id)===current&&latestPackReview(current)?.decision==='prepared';
- const table=()=>cloudClient.from('ae_workspace');
- const {data:row,error}=await withReleaseDeadline(table().select('content,updated_at').eq('user_id',owner).maybeSingle());
+  data.jobs.find(j=>j.id===id)===current&&latestPackReview(current)?.decision==='prepared'&&sameJson(current,prepared);
+ const {data:row,error}=await withReleaseDeadline(cloudClient.from('ae_workspace').select('content,updated_at').eq('user_id',owner).maybeSingle());
  const job=row?.content?.jobs?.find(j=>j.id===id);
- if(error||!unchanged()||!job||!sameJson(job,current)||job.status!=='Awaiting Alex QA')throw new Error('The server handoff changed. Sync and review it again.');
- job.packReviewLog.push(event);
+ if(error||!row?.updated_at||!unchanged()||!job||!sameJson(job,current)||job.status!=='Awaiting Alex QA')throw new Error('The server handoff changed. Sync and review it again.');
+ const {data:proof,error:releaseError}=await withReleaseDeadline(cloudClient.rpc('ae_release_pack',{
+  p_job:id,p_event:event,p_expected_at:row.updated_at
+ }));
+ if(releaseError||!unchanged()||!matchesReleaseProof(proof,owner,job,latestPackReview(job),event))
+  throw new Error('The server did not confirm release. Check the Alex review reference and sync again.');
+ // This detached snapshot is never saved unless a second, authenticated read confirms the same release.
+ job.packReviewLog.push(proof.decision);
  job.status='Ready for Application';
- job.editedAt=job.preparationDeliveredAt=event.recordedAt;
- const updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
- const saved=await withReleaseDeadline(table().update({content:row.content,updated_at}).eq('user_id',owner)
-  .eq('updated_at',row.updated_at).select('updated_at').maybeSingle());
- if(saved.error||!saved.data?.updated_at||!unchanged())throw new Error('The server did not confirm release. The pack remains in QA.');
- if(!await checkReleasedBytes(job,documentRecords)||!unchanged()||!workflowReady(job)){
+ job.editedAt=job.preparationDeliveredAt=proof.decision.recordedAt;
+ if(!await checkReleasedBytes(job,documentRecords,proof.manifest)||!unchanged()||!workflowReady(job)){
   packReceipts.delete(id);
   throw new Error('No valid server QA confirmation for this revision. The pack remains on hold.');
  }
@@ -1290,23 +1296,23 @@ function packStageControls(j,docs){
  if(!workflowApproved(j)&&!workflowReady(j))return '';
  const latest=latestPackReview(j);
  const complete=latest?.requestKey===packRequestKey(j)&&catalogueMatchesReview(j,latest);
- if(workflowReady(j))return '<p><b>Released by Alex</b> · '+esc(latest.reviewNote)+'</p>';
- if(!cloudUser||!cloudEnabled)return '<p class="tiny">Enable private sync to record a document handoff or QA decision.</p>';
+ if(workflowReady(j))return '<p><b>Release confirmed by Craig</b> · Alex review reference · '+esc(latest.reviewNote)+'</p>';
+ if(!cloudUser||!cloudEnabled)return '<p class="tiny">Enable private sync to record a handoff or confirm release.</p>';
  const reviewing=reviewStatuses.includes(j.status)&&complete;
  const action=(key,label,disabled=false)=>'<button type="button" class="btn small" data-pack-action="'+key+'" data-pack-job="'+esc(j.id)+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
  if(reviewing){
   const checks=releaseBlockers(j);
   if(latest.decision!=='prepared')checks.push('The prior release needs a new handoff. Reload the files or return the pack to Sophie for review.');
-  return '<section class="bulletbox"><h3>Alex quality assurance</h3><p>'+esc(packRequirementsLabel(j))+'</p><p>Tailoring record · '+esc(latest.tailoringRef)+'</p><p>Record Alex’s independent review only after all checks pass.</p><ul>'+requiredPackChecks(j).map(check=>'<li>'+esc(check)+'</li>').join('')+'</ul><p>Include the QA record reference or findings.</p>'+(checks.length?'<p>'+esc(checks.join(' · '))+'</p>':'')+'<label for="pack-review-note">QA reference or findings</label><textarea id="pack-review-note" rows="2"></textarea><div class="actions">'+action('release','Record Alex’s pass and release',checks.length>0)+action('return','Return to Sophie')+'</div></section>';
+  return '<section class="bulletbox"><h3>Alex quality assurance</h3><p>'+esc(packRequirementsLabel(j))+'</p><p>Application revision · '+esc(latest.tailoringRef)+'</p><p>Craig can confirm release after Alex’s independent assessment and verification of this revision.</p><ul>'+requiredPackChecks(j).map(check=>'<li>'+esc(check)+'</li>').join('')+'</ul><p>Enter the exact review reference to release the pack, or describe the changes needed to return it.</p>'+(checks.length?'<p>'+esc(checks.join(' · '))+'</p>':'')+'<label for="pack-review-note">Alex review reference</label><textarea id="pack-review-note" rows="2"></textarea><div class="actions">'+action('release','Confirm release as Craig',checks.length>0)+action('return','Return to Sophie')+'</div></section>';
  }
  const formats=packFormats(j);
  const options=formats.map((format,i)=>{
   const files=docs.filter(d=>matchesPackFile(d,j,format));
   return '<div class="field"><label for="pack-file-'+i+'">'+esc(format.type)+' ('+format.ext.toUpperCase()+')</label><select id="pack-file-'+i+'">'+(files.length===1?'':'<option value="">'+(files.length?'Choose the reviewed version':'Awaiting file')+'</option>')+files.map(f=>'<option value="'+esc(f.id)+'">'+esc(f.original_name)+' · '+esc(String(f.created_at||'').slice(0,16).replace('T',' '))+'</option>').join('')+'</select></div>';
  }).join('');
- const lastNote=latest?.decision==='return'?'<p>Alex requested changes · '+esc(latest.reviewNote)+'</p>':
+ const lastNote=latest?.decision==='return'?'<p>Returned for changes · '+esc(latest.reviewNote)+'</p>':
   reviewStatuses.includes(j.status)&&latest&&!complete?'<p>The files for the prior review could not be verified. A replacement pack needs a fresh handoff and QA.</p>':'';
- return '<section class="bulletbox"><h3>Sophie’s preparation</h3>'+lastNote+'<p>'+esc(packRequirementsLabel(j))+'</p><div class="formgrid">'+options+'</div><label for="pack-tailoring-ref">Private tailoring instructions or recipe reference</label><textarea id="pack-tailoring-ref" rows="2"></textarea><div class="actions">'+action('handoff','Record Sophie’s handoff to Alex',!formats.length||!formats.every(fmt=>docs.some(f=>matchesPackFile(f,j,fmt))))+'</div></section>';
+ return '<section class="bulletbox"><h3>Sophie’s preparation</h3>'+lastNote+'<p>'+esc(packRequirementsLabel(j))+'</p><div class="formgrid">'+options+'</div><label for="pack-tailoring-ref">Private tailoring revision reference</label><textarea id="pack-tailoring-ref" rows="2"></textarea><div class="actions">'+action('handoff','Record Sophie’s handoff to Alex',!formats.length||!formats.every(fmt=>docs.some(f=>matchesPackFile(f,j,fmt))))+'</div></section>';
 }
 async function currentPackFiles(id){
  packReceipts.delete(id);packReads.delete(id);
@@ -1325,16 +1331,20 @@ async function recordPackAction(button){
  const action=button.dataset.packAction,id=button.dataset.packJob;
  const j=data.jobs.find(x=>x.id===id);
  if(!j||!['handoff','release','return'].includes(action)||!workflowApproved(j)||!cloudUser||!cloudEnabled)return;
- const prior=latestPackReview(j),requestKey=packRequestKey(j);
+ const prior=latestPackReview(j),requestKey=packRequestKey(j),actionOwner=cloudUser.id;
  const stageKey=job=>JSON.stringify([job.status,latestPackReview(job)?.recordedAt,packRequestKey(job),packTermsKey(job)]);
  const stageToken=stageKey(j);
  const tailoringRef=action==='handoff'?String($('pack-tailoring-ref')?.value||'').trim():prior?.tailoringRef;
  if(!tailoringRef){alert('Record the private tailoring instructions or recipe reference.');return;}
  const fileIds=action==='handoff'?packFormats(j).map((_,i)=>$('pack-file-'+i)?.value||''):prior?.fileIds;
  const reviewNote=String($('pack-review-note')?.value||'').trim();
- if(action!=='handoff'&&!reviewNote){alert('Enter Alex’s review reference or findings.');return;}
- const label={handoff:'Sophie has prepared the selected files for Alex’s review',release:'Alex independently passed the exact selected files against every listed check, including '+requiredPackChecks(j).join(', '),return:'Alex requested changes to this pack'}[action];
- if(!confirm('Record that '+label+'?'))return;
+ if(action!=='handoff'&&!reviewNote){alert(action==='release'?'Enter the Alex review reference for this revision.':'Describe the changes for Sophie.');return;}
+ const prompt={
+  handoff:'Record that Sophie has prepared the selected files for Alex’s review?',
+  release:'Craig, confirm release of this revision after Alex’s independent assessment? Your signed-in account will record this decision. This does not submit an application.',
+  return:'Return this pack to Sophie for changes?'
+ }[action];
+ if(!confirm(prompt))return;
  button.disabled=true;
  try{
   if(!await withReleaseDeadline(cloudSynchronize()))throw new Error('Private sync is unavailable. Try again after it finishes.');
@@ -1348,7 +1358,7 @@ async function recordPackAction(button){
   if(blockers.length)throw new Error(blockers.join(' · '));
   const files=action==='return'?last.files:await withReleaseDeadline(readPackHashes(current,fileIds,docs));
   if(action==='release'&&!sameJson(files,last.files))throw new Error('A file changed after handoff. Return the pack to Sophie for a fresh review.');
-  if(data.jobs.find(x=>x.id===id)!==current||stageToken!==stageKey(current))throw new Error('The vacancy changed during verification. Reopen it.');
+  if(cloudUser?.id!==actionOwner||data.jobs.find(x=>x.id===id)!==current||stageToken!==stageKey(current))throw new Error('The vacancy changed during verification. Reopen it.');
   const recordedAt=nextVacancyTimestamp(current);
   const decision={handoff:'prepared',release:'pass',return:'return'}[action];
   const event={decision,recordedAt,requestKey,fileIds:[...fileIds],fileVersion:packFileVersion(current,fileIds,docs),reviewNote,
@@ -1872,7 +1882,7 @@ async function prepareRequest(j){
  '','Craig has authorised manual preparation for this vacancy. Carry the outstanding vacancy checks through to Alex’s release review.',
  'Required files — '+packRequirementsLabel(j),
  'Produce both PDFs with embedded, explicitly pinned Carlito 1.104. Generate Word only for the specific documents required above. Open and render those Word documents and check parity with the PDFs. Preserve the editable master unchanged. Record exact source and output hashes, a reproducible tailoring recipe, evidence map, change register and section 06 editorial challenge for Alex. Check all text extraction, reading order, layout, fonts and disclosures before release.',
- 'Start with the recorded advert, research and verified career evidence. Use available facts to draft and record open questions for follow-up. Resolve the vacancy conditions and review the full job description before Alex records release. Use the Career Intelligence Bank for career evidence and preserve any unanswered questions for Sophie. Tailor the PDF using the recorded instructions while preserving its original layout, truthful achievements, full career narrative and generally two-page format. Do not invent facts or remove core evidence to chase keywords. Stop if the exact approved Master is uncertain. Prepare a tailored cover letter and any required screening answers. Identify a named recruiter or hiring manager with evidence of exact vacancy ownership or plausible hiring responsibility; clearly distinguish confirmed, likely and unverified contacts. Provide three short, distinct manual LinkedIn drafts in outreachPlan: connection (request, max 200 characters), acceptedMessage (thank them for accepting and give relevant evidence), existingConnectionMessage (direct message if already connected, without thanking them for a new connection). Use agency relationship wording for recruiters. Never say an application has been submitted unless Craig has actually submitted it or explicitly label a draft for use after submission. Seek direct application first, then exact LinkedIn advert, then clearly labelled manual LinkedIn search. Missing direct link or named contact alone must not block document release. Show me everything for approval. Never send an application or contact anyone without separate explicit permission.'].join('\n');
+ 'Start with the recorded advert, research and verified career evidence. Use available facts to draft and record open questions for follow-up. Resolve the vacancy conditions and review the full job description before Craig confirms release. Use the Career Intelligence Bank for career evidence and preserve any unanswered questions for Sophie. Tailor the PDF using the recorded instructions while preserving its original layout, truthful achievements, full career narrative and generally two-page format. Do not invent facts or remove core evidence to chase keywords. Stop if the exact approved Master is uncertain. Prepare a tailored cover letter and any required screening answers. Identify a named recruiter or hiring manager with evidence of exact vacancy ownership or plausible hiring responsibility; clearly distinguish confirmed, likely and unverified contacts. Provide three short, distinct manual LinkedIn drafts in outreachPlan: connection (request, max 200 characters), acceptedMessage (thank them for accepting and give relevant evidence), existingConnectionMessage (direct message if already connected, without thanking them for a new connection). Use agency relationship wording for recruiters. Never say an application has been submitted unless Craig has actually submitted it or explicitly label a draft for use after submission. Seek direct application first, then exact LinkedIn advert, then clearly labelled manual LinkedIn search. Missing direct link or named contact alone must not block document release. Show me everything for approval. Never send an application or contact anyone without separate explicit permission.'].join('\n');
  const done=()=>alert('Application preparation brief copied. Open this ChatGPT Project and paste it into the chat. Changing dashboard status alone does not notify ChatGPT.');
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(prompt).then(done).catch(()=>window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt));}else{window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt);}
 }

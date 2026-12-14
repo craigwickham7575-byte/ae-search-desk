@@ -23,26 +23,24 @@ function vacancy(id, company, fitScore) {
 
 function privateStore() {
  const store = {bytes:new Map(),row:{content:{jobs:[],history:[]},updated_at:'2026-01-01T00:00:00Z'},files:[],receiptReads:0};
- // Only this out-of-band reviewer can sign a stored handoff. A workspace update
- // cannot mint a decision, change the signed revision or replace its PDF pair.
- const signed=new Map();
+ // The assessed handoff and the owner's release are separate private records.
+ const assessments=new Map(),releases=new Map();
  const sha=bytes=>createHash('sha256').update(bytes).digest('hex');
  const jobById=id=>store.row.content.jobs.find(j=>j.id===id);
  const matchBytes=(id,h)=>h.fileIds.length===Object.keys(h.files).length&&
   h.fileIds.every((fid,i)=>store.files.some(f=>f.id===fid&&f.job_id==='job:'+id&&f.user_id==='fixture-owner')&&
    store.bytes.has(fid)&&sha(store.bytes.get(fid))===Object.values(h.files)[i]);
- store.authorise=(reviewer,id,note)=>{
-  assert.equal(reviewer,'fixture-reviewer');
+ store.recordAssessment=(id,note)=>{
   assert.ok(note.trim());
   const job=jobById(id),handoff=job.packReviewLog.at(-1);
   assert.equal(job.status,'Awaiting Alex QA');
   assert.equal(handoff.decision,'prepared');
   assert.ok(matchBytes(id,handoff));
-  const evidence=structuredClone({reviewer,note,prepared:job});
-  signed.set(id,{...evidence,manifest:sha(JSON.stringify(evidence))});
+  const evidence=structuredClone({note,prepared:job});
+  assessments.set(id,{...evidence,manifest:sha(JSON.stringify(evidence))});
  };
  const allowed=job=>{
-  const evidence=signed.get(job.id);
+  const evidence=assessments.get(job.id);
   if(!evidence||job.status!=='Ready for Application')return false;
   const {prepared,note}=evidence,handoff=prepared.packReviewLog.at(-1),pass=job.packReviewLog.at(-1);
   if(pass?.decision!=='pass'||pass.reviewNote!==note||!matchBytes(job.id,handoff))return false;
@@ -51,15 +49,32 @@ function privateStore() {
     termsKey:pass.termsKey,passedChecks:pass.passedChecks}]};
   return isDeepStrictEqual(structuredClone(job),structuredClone(expected));
  };
- store.rpc=async(name,{p_job:id})=>{
-  assert.equal(name,'ae_confirm_pack');
-  if(store.holdConfirmation)await store.holdConfirmation;
+ const confirmed=job=>{
+  const release=releases.get(job.id);
+  return release&&allowed(job)&&release.manifest===assessments.get(job.id).manifest&&
+   isDeepStrictEqual(release.decision,structuredClone(job.packReviewLog.at(-1)));
+ };
+ store.rpc=async(name,{p_job:id,p_event:event,p_expected_at:expected})=>{
   const job=jobById(id);
-  if(!job||!allowed(job))return {data:null};
-  const {manifest}=signed.get(id),handoff=job.packReviewLog.at(-2),decision=job.packReviewLog.at(-1);
+  if(name==='ae_release_pack'){
+   if(!event||job?.status!=='Awaiting Alex QA'||expected!==store.row.updated_at)return {error:{message:'Handoff changed'}};
+   const proposed=structuredClone({...job,status:'Ready for Application',editedAt:event.recordedAt,
+    preparationDeliveredAt:event.recordedAt,packReviewLog:[...job.packReviewLog,event]});
+   if(!allowed(proposed))return {error:{message:'No matching review'}};
+   Object.assign(job,proposed);
+   store.row.updated_at=new Date(Date.parse(store.row.updated_at)+1).toISOString();
+   releases.set(id,{release_by:'fixture-owner',review_reference:assessments.get(id).note,
+    manifest:assessments.get(id).manifest,decision:structuredClone(event)});
+  }else{
+   assert.equal(name,'ae_confirm_pack');
+   if(store.holdConfirmation)await store.holdConfirmation;
+  }
+  if(!job||!confirmed(job))return {data:null};
+  const handoff=job.packReviewLog.at(-2);
   const proof=structuredClone({approved:true,job_id:id,owner_id:'fixture-owner',approval:job.preparationRequestedAt,
-   revision:handoff.tailoringRef,manifest,handoff,decision});
+   revision:handoff.tailoringRef,handoff,...releases.get(id)});
   if(store.staleApproval)proof.approval='2020-01-01T00:00:00Z';
+  store.corruptProof?.(name,proof);
   return {data:proof};
  };
  store.from = table => {
@@ -100,7 +115,7 @@ function privateStore() {
     if(filters.updated_at!==store.row.updated_at) return {data:null};
     assert.equal(filters.updated_at,store.row.updated_at);
     for(const job of update.content.jobs){
-     if(job.status==='Ready for Application'&&!allowed(job))return {error:{message:'No matching independent review'}};
+     if(job.status==='Ready for Application'&&!confirmed(job))return {error:{message:'No matching owner release'}};
     }
     store.row=structuredClone(update);
     return {data:{updated_at:store.row.updated_at}};
@@ -167,7 +182,7 @@ function addFile(store,jobId,slot) {
  return id;
 }
 
-test('researched discovery to Craig approval, Sophie handoff, Alex review and ready to apply',async()=>{
+test('researched discovery to Craig approval, Sophie handoff, Alex review, Craig release and ready to apply',async()=>{
  const primary=vacancy('candidate-a','Fixture employer A',92);
  const second=vacancy('candidate-b','Fixture employer B',76);
  const belowFloor={...vacancy('below-floor','Fixture employer C',99),salaryMin:20000};
@@ -202,7 +217,7 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review and re
  assert.equal(storedJob().packReviewLog[0].tailoringRef,'Private recipe reference 1');
 
  element('pack-review-note').value='Independent QA fixture 001';
- store.authorise('fixture-reviewer',primary.id,'Independent QA fixture 001');
+ store.recordAssessment(primary.id,'Independent QA fixture 001');
  await packAction('release');
  assert.deepEqual(alerts,[]);
  assert.equal(storedJob().status,'Ready for Application');
@@ -215,7 +230,7 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review and re
  const persisted=reloaded.run("data.jobs.find(j=>j.id==='candidate-a')");
  assert.equal(reloaded.ctx.workflowReady(persisted),false,'a fresh session must verify the private files');
  await reloaded.ctx.currentPackFiles(primary.id);
- assert.equal(reloaded.ctx.workflowReady(persisted),true,'two PDFs and independent signoff survive reload');
+ assert.equal(reloaded.ctx.workflowReady(persisted),true,'two PDFs, review evidence and owner release survive reload');
  const prior=Buffer.from(store.bytes.get('file-0'));
  store.bytes.get('file-0')[10] ^= 1;
  await reloaded.ctx.currentPackFiles(primary.id);
@@ -431,7 +446,7 @@ for(const [route,extra] of [['CV DOCX',['cv.docx']],['Cover letter DOCX',['lette
   assert.equal(f.ctx.packFilesPresent(f.current(),ids.slice(1),f.store.files),false);
   await f.action('handoff');
   assert.equal(f.current().status,'Awaiting Alex QA');
-  f.store.authorise('fixture-reviewer',f.current().id,f.element('pack-review-note').value);
+  f.store.recordAssessment(f.current().id,f.element('pack-review-note').value);
   await f.action('release');
   assert.deepEqual(f.alerts,[]);
   assert.equal(f.ctx.workflowReady(f.current()),true);
@@ -532,7 +547,7 @@ test('confirmation deadline holds a stored pass and discards a late response',as
  f.select('cv.pdf');f.select('letter.pdf');
  await f.action('handoff');
  const id=f.current().id;
- f.store.authorise('fixture-reviewer',id,f.element('pack-review-note').value);
+ f.store.recordAssessment(id,f.element('pack-review-note').value);
  const timers=new Set();
  f.ctx.setTimeout=(fn,ms)=>{if(ms===8000)timers.add(fn);return fn};
  f.ctx.clearTimeout=fn=>timers.delete(fn);
@@ -558,7 +573,7 @@ test('a stale approval timestamp cannot confirm identical handoff, revision and 
  f.select('cv.pdf');f.select('letter.pdf');
  await f.action('handoff');
  const id=f.current().id;
- f.store.authorise('fixture-reviewer',id,f.element('pack-review-note').value);
+ f.store.recordAssessment(id,f.element('pack-review-note').value);
  await f.action('release');
  assert.equal(f.ctx.workflowReady(f.current()),true);
  f.store.staleApproval=true;
@@ -569,3 +584,65 @@ test('a stale approval timestamp cannot confirm identical handoff, revision and 
  await reload.ctx.currentPackFiles(id);
  assert.equal(reload.ctx.workflowReady(reload.run('data.jobs[0]')),false);
 });
+
+async function assessedFixture(){
+ const f=await packFixture();
+ f.select('cv.pdf');f.select('letter.pdf');
+ await f.action('handoff');
+ f.store.recordAssessment(f.current().id,f.element('pack-review-note').value);
+ return f;
+}
+
+test('review evidence and handoff alone cannot release a pack when Craig declines confirmation',async()=>{
+ const f=await assessedFixture();
+ const before=structuredClone(f.store.row);
+ let prompt;
+ f.ctx.confirm=message=>{prompt=message;return false;};
+ await f.action('release');
+ assert.match(prompt,/Craig, confirm release.*Alex’s independent assessment/);
+ assert.deepEqual(f.store.row,before);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ assert.equal(f.current().packReviewLog.at(-1).decision,'prepared');
+});
+
+test('a mismatched Alex review reference is refused before the server stores a release',async()=>{
+ const f=await assessedFixture();
+ const before=structuredClone(f.store.row.content);
+ f.element('pack-review-note').value='Another record';
+ await f.action('release');
+ assert.match(f.alerts.pop(),/server did not confirm/);
+ assert.deepEqual(f.store.row.content,before);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+});
+
+test('a generic workspace update cannot replay a prepared pack as released, even with matching review evidence',async()=>{
+ const f=await assessedFixture(),job=f.current(),payload=structuredClone(f.store.row);
+ const proposed=payload.content.jobs[0],recordedAt='2030-01-01T12:01:00.000Z';
+ proposed.status='Ready for Application';
+ proposed.preparationDeliveredAt=proposed.editedAt=recordedAt;
+ proposed.packReviewLog.push({...proposed.packReviewLog[0],decision:'pass',recordedAt,
+  reviewNote:f.element('pack-review-note').value,termsKey:f.ctx.packTermsKey(job),passedChecks:f.ctx.requiredPackChecks(job)});
+ const {error}=await f.store.from('ae_workspace').update(payload).eq('user_id','fixture-owner').eq('updated_at',payload.updated_at).maybeSingle();
+ assert.match(error.message,/owner release/);
+ assert.equal(f.store.row.content.jobs[0].status,'Awaiting Alex QA');
+ assert.equal((await f.store.rpc('ae_confirm_pack',{p_job:job.id})).data,null);
+});
+
+for(const [stage,field,bad] of [
+ ['ae_release_pack','release_by',null],
+ ['ae_release_pack','review_reference','wrong-reference'],
+ ['ae_confirm_pack','release_by','another-account'],
+ ['ae_confirm_pack','review_reference',null],
+ ['ae_confirm_pack','revision','another-revision'],
+ ['ae_confirm_pack','manifest','a'.repeat(64)]
+]){
+ test('no local pass on incorrect '+field+' from '+stage,async()=>{
+  const f=await assessedFixture();
+  f.store.corruptProof=(name,proof)=>{if(name===stage)proof[field]=bad;};
+  await f.action('release');
+  assert.match(f.alerts.pop(),/server.*confirm/);
+  assert.equal(f.current().status,'Awaiting Alex QA');
+  assert.equal(f.current().packReviewLog.at(-1).decision,'prepared');
+  assert.equal(f.ctx.workflowReady(f.current()),false);
+ });
+}
