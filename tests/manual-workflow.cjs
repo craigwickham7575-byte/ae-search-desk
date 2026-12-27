@@ -810,3 +810,23 @@ test('mandatory letter cannot be skipped, extra files cannot become part of a CV
  assert.equal(f.ctx.packFilesPresent(j,ids.slice(0,1),f.store.files),true);
  assert.equal(f.ctx.packFilesPresent(j,ids.slice(1),f.store.files),false);
 });
+
+test('Only superseded, unreleased review files disappear when the G5 CV replaces them',()=>{
+ const {ctx}=dashboard([],privateStore());
+ const j=vacancy('x','Example',90);
+ const old={decision:'prepared',fileIds:['old','letter'],policy:'G4.1 / PDF-first / Carlito 1.104 / v1'};
+ const current={decision:'prepared',fileIds:['new'],policy:'G5 / CV PDF / Carlito 1.104 / v2'};
+ const docs=['old','letter','new','other'].map((id,i)=>({id,doc_type:['CV','Cover letter','CV','Job description'][i],job_id:'job:x'}));
+ const seen=()=>Array.from(ctx.applicationFiles([j],docs),f=>f.id);
+ j.packReviewLog=[old];
+ assert.deepEqual(seen(),['old','letter','new','other']);
+ j.packReviewLog.push(current);
+ assert.deepEqual(seen(),['new','other']);
+ assert.ok(ctx.reviewedFile([j],'old'));
+ assert.equal(ctx.workflowReady(j),false);
+ j.packReviewLog.push({...current,decision:'pass'});
+ assert.deepEqual(seen(),['new','other']);
+ j.packReviewLog.splice(1,0,{...old,decision:'pass'});
+ assert.deepEqual(seen(),['old','letter','new','other']);
+ assert.equal(docs.length,4);
+});
