@@ -1825,11 +1825,18 @@ function restoreExcludedVacancy(id){
 
 
 // The private recipe and its evidence are retained separately from applicant-facing files.
-const packPolicy='G4.1 / PDF-first / Carlito 1.104 / v1';
+const packPolicy='G5 / PDF-first / Carlito 1.104 / v1';
+const previousPackPolicy='G4.1 / PDF-first / Carlito 1.104 / v1';
+// Existing handoffs retain their recorded policy. New or returned work always starts on G5.
+function packPolicyFor(j){
+ const h=latestPackReview(j);
+ return h?.policy===previousPackPolicy && ((j.status==='Awaiting Alex QA'&&h.decision==='prepared') ||
+  (j.status==='Ready for Application'&&h.decision==='pass')) ? previousPackPolicy : packPolicy;
+}
 const pdfFormats=[{slot:'cv.pdf',type:'CV',ext:'pdf'},{slot:'letter.pdf',type:'Cover letter',ext:'pdf'}];
 const wordFormats=[{slot:'cv.docx',type:'CV',ext:'docx'},{slot:'letter.docx',type:'Cover letter',ext:'docx'}];
 const wordRoutes=['PDF only','CV DOCX','Cover letter DOCX','Both DOCX files'];
-const packChecks=['G4.1 source and recipe','full vacancy description','factual accuracy and disclosure','editorial challenge and independent QA','Carlito 1.104 embedded','visual review of every page','ATS text extraction and reading order','file readback'];
+const packChecks=['G5 source and recipe','full vacancy description','factual accuracy and disclosure','editorial challenge and independent QA','Carlito 1.104 embedded','visual review of every page','ATS text extraction and reading order','file readback'];
 const packReceipts=new Map();
 function wordRequirements(j){
  const input=j.word_requirements===undefined?{}:j.word_requirements;
@@ -1864,13 +1871,14 @@ function packRequirementsLabel(j){
  return 'CV PDF and cover letter PDF.'+(extra.length?' Employer also requires '+extra.join(' · '):' No Word files requested.');
 }
 function requiredPackChecks(j){
- return packFormats(j).length>2?[...packChecks,'requested Word files opened, rendered and matched to the PDFs']:packChecks;
+ const checks=packPolicyFor(j)===previousPackPolicy?['G4.1 source and recipe',...packChecks.slice(1)]:packChecks;
+ return packFormats(j).length>2?[...checks,'requested Word files opened, rendered and matched to the PDFs']:checks;
 }
 const preparationStatuses=['Approved for preparation','Approved for Application','Awaiting document upload'];
 const reviewStatuses=['Awaiting Alex QA','Application prepared','Ready for Application'];
 
-function packRequestKey(j){
- return JSON.stringify([packPolicy,j.id,j.company,j.role,j.url,j.preparationRequestedAt||'',wordRequirements(j)]);
+function packRequestKey(j,policy=packPolicyFor(j)){
+ return JSON.stringify([policy,j.id,j.company,j.role,j.url,j.preparationRequestedAt||'',wordRequirements(j)]);
 }
 function packTermsKey(j){
  return JSON.stringify([j.location,j.pattern,j.employment,j.salaryMin,j.salaryMax,j.salaryVerified,j.url,j.initialVerification?.jobDescription]);
@@ -1982,7 +1990,7 @@ function packFileVersion(j,ids,docs){
 }
 function catalogueMatchesReview(j,review){
  const formats=packFormats(j);
- return !!(cloudUser&&documentRecordsOwner===cloudUser.id&&!documentLoadError&&review?.fileVersion&&review.policy===packPolicy&&
+ return !!(cloudUser&&documentRecordsOwner===cloudUser.id&&!documentLoadError&&review?.fileVersion&&review.policy===packPolicyFor(j)&&
   review.requestKey===packRequestKey(j)&&review.tailoringRef?.trim?.()&&sameJson(review.word_requirements,wordRequirements(j))&&
   formats.length>=2&&Object.keys(review.files||{}).length===formats.length&&new Set(Object.values(review.files)).size===formats.length&&
   formats.every(f=>/^[a-f0-9]{64}$/.test(review.files[f.slot]))&&
@@ -1993,7 +2001,7 @@ function latestPackReview(j){
 }
 function reviewMatchesHandoff(j,review){
  const handoff=Array.isArray(j.packReviewLog)?j.packReviewLog.at(-2):null;
- return !!(handoff?.decision==='prepared'&&handoff.policy===packPolicy&&handoff.requestKey===review.requestKey&&
+ return !!(handoff?.decision==='prepared'&&handoff.policy===packPolicyFor(j)&&handoff.requestKey===review.requestKey&&
   handoff.fileVersion===review.fileVersion&&sameJson(handoff.files,review.files)&&sameJson(handoff.fileIds,review.fileIds)&&
   handoff.tailoringRef===review.tailoringRef&&sameJson(handoff.word_requirements,review.word_requirements));
 }
@@ -2022,7 +2030,7 @@ function packStageControls(j,docs){
  if(reviewing){
   const checks=releaseBlockers(j),reference=handoffReference(latest);
   if(latest.decision!=='prepared')checks.push('The prior release needs a new handoff. Reload the files or return the pack to Sophie for review.');
-  return '<section class="bulletbox"><h3>Alex quality assurance</h3><p>'+esc(packRequirementsLabel(j))+'</p><p>Application revision · '+esc(latest.tailoringRef)+'</p><p>Craig can confirm release after Alex’s independent assessment and verification of this revision.</p><ul>'+requiredPackChecks(j).map(check=>'<li>'+esc(check)+'</li>').join('')+'</ul><p>'+(reference?'The server will verify the recorded review reference. Replace it with change instructions only if returning the pack.':'Enter the exact review reference to release the pack, or describe changes to return it.')+'</p>'+(checks.length?'<p>'+esc(checks.join(' · '))+'</p>':'')+'<label for="pack-review-note">Alex review reference</label><textarea id="pack-review-note" rows="2">'+esc(reference)+'</textarea><div class="actions">'+action('release','Confirm release as Craig',checks.length>0)+action('return','Return to Sophie')+'</div></section>';
+  return '<section class="bulletbox"><h3>Alex quality assurance</h3>'+(packPolicyFor(j)===previousPackPolicy?'<p><b>Earlier G4.1 pack.</b> Return for preparation to rebuild from GOLD MASTER G5.</p>':'<p>GOLD MASTER G5</p>')+'<p>'+esc(packRequirementsLabel(j))+'</p><p>Application revision · '+esc(latest.tailoringRef)+'</p><p>Craig can confirm release after Alex’s independent assessment and verification of this revision.</p><ul>'+requiredPackChecks(j).map(check=>'<li>'+esc(check)+'</li>').join('')+'</ul><p>'+(reference?'The server will verify the recorded review reference. Replace it with change instructions only if returning the pack.':'Enter the exact review reference to release the pack, or describe changes to return it.')+'</p>'+(checks.length?'<p>'+esc(checks.join(' · '))+'</p>':'')+'<label for="pack-review-note">Alex review reference</label><textarea id="pack-review-note" rows="2">'+esc(reference)+'</textarea><div class="actions">'+action('release','Confirm release as Craig',checks.length>0)+action('return','Return to Sophie')+'</div></section>';
  }
  const formats=packFormats(j);
  const options=formats.map((format,i)=>{
@@ -2031,7 +2039,7 @@ function packStageControls(j,docs){
  }).join('');
  const lastNote=latest?.decision==='return'?'<p>Returned for changes · '+esc(latest.reviewNote)+'</p>':
   reviewStatuses.includes(j.status)&&latest&&!complete?'<p>The files for the prior review could not be verified. A replacement pack needs a fresh handoff and QA.</p>':'';
- return '<section class="bulletbox"><h3>Sophie’s preparation</h3>'+lastNote+'<p>'+esc(packRequirementsLabel(j))+'</p><div class="formgrid">'+options+'</div><label for="pack-tailoring-ref">Private tailoring revision reference</label><textarea id="pack-tailoring-ref" rows="2"></textarea><div class="actions">'+action('handoff','Record Sophie’s handoff to Alex',!formats.length||!formats.every(fmt=>docs.some(f=>matchesPackFile(f,j,fmt))))+'</div></section>';
+ return '<section class="bulletbox"><h3>Sophie’s preparation · GOLD MASTER G5</h3>'+lastNote+'<p>'+esc(packRequirementsLabel(j))+'</p><div class="formgrid">'+options+'</div><label for="pack-tailoring-ref">Private tailoring revision reference</label><textarea id="pack-tailoring-ref" rows="2"></textarea><div class="actions">'+action('handoff','Record Sophie’s handoff to Alex',!formats.length||!formats.every(fmt=>docs.some(f=>matchesPackFile(f,j,fmt))))+'</div></section>';
 }
 async function currentPackFiles(id){
  packReceipts.delete(id);packReads.delete(id);
@@ -2080,8 +2088,9 @@ async function recordPackAction(button){
   if(cloudUser?.id!==actionOwner||data.jobs.find(x=>x.id===id)!==current||stageToken!==stageKey(current))throw new Error('The vacancy changed during verification. Reopen it.');
   const recordedAt=nextVacancyTimestamp(current);
   const decision={handoff:'prepared',release:'pass',return:'return'}[action];
-  const event={decision,recordedAt,requestKey,fileIds:[...fileIds],fileVersion:packFileVersion(current,fileIds,docs),reviewNote,
-   policy:packPolicy,word_requirements:wordRequirements(current),files,tailoringRef};
+  const eventPolicy=action==='handoff'?packPolicy:packPolicyFor(current);
+  const event={decision,recordedAt,requestKey:packRequestKey(current,eventPolicy),fileIds:[...fileIds],fileVersion:packFileVersion(current,fileIds,docs),reviewNote,
+   policy:eventPolicy,word_requirements:wordRequirements(current),files,tailoringRef};
   if(action==='release'){
    event.termsKey=packTermsKey(current);
    event.passedChecks=requiredPackChecks(current);
@@ -2735,13 +2744,13 @@ async function prepareRequest(j){
  }
  j=current;
  if(!wordRequirements(j)){alert('Correct the employer’s file requirements before preparing the pack.');return;}
- const prompt=['Sophie, please manually prepare a tailored application for Alex’s independent QA for this vacancy using only the approved G4.1 master, its activation context, Professional Standards v2.1, CL-01 v1.0 and Career Intelligence Bank v1.0 in my Account Executive Career & Job Search Project.','',
+ const prompt=['Sophie, please manually prepare a tailored application for Alex’s independent QA for this vacancy using only GOLD MASTER G5 (approved Combined CV, CW-GM-G5-2026-12-27), its matching G5 production source and activation record, Professional Standards v2.1, CL-01 v1.0 and Career Intelligence Bank v1.0 in my Account Executive Career & Job Search Project.','',
  'Before any CV work, independently check current vacancies and Application History for this vacancy ID and official posting URL. Stop on a processed, duplicate or ambiguous match.','Vacancy ID: '+j.id,'Additional application approval: '+(j.additionalApplicationApproval?.approvedAt||'Not applicable based on current history'),'Company: '+j.company,'Role: '+j.role,'Official job link: '+(j.url||'Not recorded'),'Working pattern: '+j.pattern,'Location: '+j.location,
  'Advertised salary: '+(j.salaryText||'Not stated'),'Guaranteed base verified: '+(j.salaryVerified?'Yes, as recorded in the vacancy':'Undisclosed or unverified'),
  'Initial verification: '+(initialVerificationComplete(j)?'Complete':'Outstanding; research may continue during preparation'),'Recorded job description or summary: '+(j.initialVerification?.jobDescription||'Not captured'),'Fit rationale: '+(j.initialVerification?.fitRationale||'Not captured'),'Recorded strengths: '+(j.strengths||[]).join('; '),'Material gaps: '+(j.gaps||[]).join('; '),'Notes: '+(j.notes||''),'Status in dashboard: '+j.status,'Outstanding vacancy checks: '+[...releaseResearchChecks(j),...commercialDetails(j)].join(' · '),'Sophie’s career evidence: '+careerEvidenceQuestions(j).map(q=>q.question+' — '+(q.answer||'unanswered')).join(' | '),
  '','Craig has authorised manual preparation for this vacancy. Retain open commercial details as uncertainties. Do not present them as verified facts.',
  'Required files — '+packRequirementsLabel(j),
- 'Produce both PDFs with embedded, explicitly pinned Carlito 1.104. Generate Word only for the specific documents required above. Open and render those Word documents and check parity with the PDFs. Preserve the editable master unchanged. Record exact source and output hashes, a reproducible tailoring recipe, evidence map, change register and section 06 editorial challenge for Alex. Check all text extraction, reading order, layout, fonts and disclosures before release.',
+ 'Produce both PDFs with embedded, explicitly pinned Carlito 1.104. Generate Word only for the specific documents required above. Open and render those Word documents and check parity with the PDFs. Keep the G5 master unchanged. Work on a copy. Preserve the two-page Combined layout, 17 employment bullets (9 then 8), core skills, the buyer sentence at the end of the profile, the Commercial Approach example on page two and the exact qualifications. Use a G5- revision. Never substitute an earlier edition. Record exact source and output hashes, a reproducible tailoring recipe, evidence map, change register and section 06 editorial challenge for Alex. Check all text extraction, reading order, layout, fonts and disclosures before release.',
  'Start with the recorded advert, research and verified career evidence. Use available facts to draft and record open questions for follow-up. Flag new adverse information and genuine duplicate risks. Review the full job description before Craig confirms release. Use the Career Intelligence Bank for career evidence and preserve any unanswered questions for Sophie. Tailor the PDF using the recorded instructions while preserving its original layout, truthful achievements, full career narrative and generally two-page format. Do not invent facts or remove core evidence to chase keywords. Stop if the exact approved Master is uncertain. Prepare a tailored cover letter and any required screening answers. Identify a named recruiter or hiring manager with evidence of exact vacancy ownership or plausible hiring responsibility; clearly distinguish confirmed, likely and unverified contacts. Provide three short, distinct manual LinkedIn drafts in outreachPlan: connection (request, max 200 characters), acceptedMessage (thank them for accepting and give relevant evidence), existingConnectionMessage (direct message if already connected, without thanking them for a new connection). Use agency relationship wording for recruiters. Never say an application has been submitted unless Craig has actually submitted it or explicitly label a draft for use after submission. Seek direct application first, then exact LinkedIn advert, then clearly labelled manual LinkedIn search. Missing direct link or named contact alone must not block document release. Show me everything for approval. Never send an application or contact anyone without separate explicit permission.'].join('\n');
  const done=()=>alert('Application preparation brief copied. Open this ChatGPT Project and paste it into the chat. Changing dashboard status alone does not notify ChatGPT.');
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(prompt).then(done).catch(()=>window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt));}else{window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt);}
