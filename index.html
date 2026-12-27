@@ -155,7 +155,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
     <div class="tiny" id="interviewResults" style="margin-top:13px"></div>
   </div>
   <div class="follow-cards" id="interviewList"><div class="empty">No interview records yet.</div></div>
-  <p class="tiny" style="margin:18px 0 0">Calendar shortcuts open a pre-filled Google Calendar event for you to review and save; they do not automatically send invitations or create events. Use Documents to access the application CV, cover letter and any interview preparation files.</p>
+  <p class="tiny" style="margin:18px 0 0">Calendar shortcuts open a pre-filled Google Calendar event for you to review and save; they do not automatically send invitations or create events. Use Documents to access the application CV and any supporting documents.</p>
  </section>
  <section class="view" id="view-history"><div class="sectionhead"><div><h2>Active applications</h2><p>Submitted applications with an open outcome and recruitment in progress.</p></div><div class="actions"><button type="button" class="btn small" data-goto="archive">Closed &amp; archived applications</button><button class="btn small" id="addHistoryBtn">＋ Add history</button></div></div>
 <div class="panel"><div class="listhead"><strong id="historyCount"></strong><input type="search" id="historySearch" placeholder="Search active applications" style="border:1px solid var(--hair);border-radius:7px;padding:8px 10px;min-width:190px"></div><div class="historyrow head"><span>Company</span><span>Role / notes</span><span class="hide-mobile">Status</span><span class="hide-mobile">Follow-up</span><span>Action</span></div><div id="historyRows"></div></div></section>
@@ -165,7 +165,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
   <div class="notice" id="docStatus" role="status" style="margin-bottom:16px">Sign in to your private cloud account to load documents. The public website never holds your files.</div>
   <div class="panel panelpad" hidden style="display:none;margin-bottom:16px" aria-hidden="true">
    <h3 style="margin-bottom:8px">Add a document</h3>
-   <p class="tiny" style="margin-bottom:12px">Save the CV and cover letter PDFs. Include Word files only when the employer requests them. Existing documents remain accessible. PDF, Word or TXT up to 10 MB each.</p>
+   <p class="tiny" style="margin-bottom:12px">Save one tailored CV PDF. Leave optional cover letters blank. Include Word files only when the employer requests them. Existing documents remain accessible. PDF, Word or TXT up to 10 MB each.</p>
    <div class="formgrid">
     <div class="field wide"><label for="docTarget">Application / vacancy</label><select id="docTarget"></select></div>
     <div class="field"><label for="docKind">Document type</label><select id="docKind"><option>CV</option><option>Cover letter</option><option>Screening answers</option><option>Job description</option><option>Other</option></select></div>
@@ -1825,13 +1825,20 @@ function restoreExcludedVacancy(id){
 
 
 // The private recipe and its evidence are retained separately from applicant-facing files.
-const packPolicy='G5 / PDF-first / Carlito 1.104 / v1';
+const packPolicy='G5 / CV PDF / Carlito 1.104 / v2';
+const exceptionPolicy='G5 / Required letter / Carlito 1.104 / v2';
+const legacyG5='G5 / PDF-first / Carlito 1.104 / v1';
 const previousPackPolicy='G4.1 / PDF-first / Carlito 1.104 / v1';
-// Existing handoffs retain their recorded policy. New or returned work always starts on G5.
+function coverReason(j){
+ return String(j.cover_letter_requirement||j.word_requirements?.['letter.docx']||'').trim();
+}
+function freshPolicy(j){return coverReason(j)?exceptionPolicy:packPolicy;}
 function packPolicyFor(j){
  const h=latestPackReview(j);
- return h?.policy===previousPackPolicy && ((j.status==='Awaiting Alex QA'&&h.decision==='prepared') ||
-  (j.status==='Ready for Application'&&h.decision==='pass')) ? previousPackPolicy : packPolicy;
+ if(!j.cover_letter_requirement && [previousPackPolicy,legacyG5].includes(h?.policy) &&
+   ((j.status==='Awaiting Alex QA'&&h.decision==='prepared') ||
+   (['Ready for Application','Application prepared'].includes(j.status)&&h.decision==='pass')))return h.policy;
+ return freshPolicy(j);
 }
 const pdfFormats=[{slot:'cv.pdf',type:'CV',ext:'pdf'},{slot:'letter.pdf',type:'Cover letter',ext:'pdf'}];
 const wordFormats=[{slot:'cv.docx',type:'CV',ext:'docx'},{slot:'letter.docx',type:'Cover letter',ext:'docx'}];
@@ -1845,14 +1852,16 @@ function wordRequirements(j){
 }
 function packFormats(j){
  const required=wordRequirements(j);
- return required?[...pdfFormats,...wordFormats.filter(fmt=>Object.hasOwn(required,fmt.slot))]:[];
+ if(j.cover_letter_requirement!==undefined&&(typeof j.cover_letter_requirement!=='string'||!j.cover_letter_requirement.trim()))return [];
+ return required?[...(packPolicyFor(j)===packPolicy?pdfFormats.slice(0,1):pdfFormats),...wordFormats.filter(fmt=>Object.hasOwn(required,fmt.slot))]:[];
 }
 function wordRouteFields(j){
  const required=wordRequirements(j)||{};
  const route=wordRoutes[(required['cv.docx']?1:0)+(required['letter.docx']?2:0)];
  const reason=[...new Set(Object.values(required))].join('\n');
- return '<details class="bulletbox" style="margin:12px 0"><summary><strong>Employer file requirements · '+esc(route)+'</strong></summary>'+
-  '<p class="tiny">The CV and cover letter PDFs are always reviewed. Add Word only if the employer explicitly requests it. Save any change before handing off the pack.</p><div class="formgrid">'+
+ return '<details class="bulletbox" style="margin:12px 0"><summary><strong>Employer file requirements · '+esc(coverReason(j)?'Cover letter required · '+route:route==='PDF only'?'CV PDF only':route)+'</strong></summary>'+
+  '<p class="tiny">One tailored CV PDF is standard. Leave the cover letter field blank if it is optional. Record a requirement only when the employer or Craig explicitly requests a letter. Add Word only on an explicit employer request. Save any change before handing off the pack.</p><div class="formgrid">'+
+  area('Cover letter required? Give the instruction and source, otherwise leave blank','coverLetterReason',j.cover_letter_requirement||'')+
   choose('Word documents requested','wordRequirement',route,wordRoutes,true)+area('Employer instruction and source (only for Word)','wordRequirementEvidence',reason)+'</div></details>';
 }
 function saveWordRequirements(job,route,evidence){
@@ -1868,17 +1877,21 @@ function packRequirementsLabel(j){
  const required=wordRequirements(j);
  if(!required)return 'Correct the employer’s Word requirements in the vacancy form before handing off the files.';
  const extra=wordFormats.filter(f=>required[f.slot]).map(f=>f.type+' DOCX — '+required[f.slot]);
- return 'CV PDF and cover letter PDF.'+(extra.length?' Employer also requires '+extra.join(' · '):' No Word files requested.');
+ const policy=packPolicyFor(j);
+ const label=policy===packPolicy?(extra.length?'Tailored CV PDF.':'Tailored CV PDF only. Leave optional letters blank.'):
+  policy===exceptionPolicy?'CV PDF and requested cover letter PDF. Reason — '+coverReason(j):
+  'Earlier review includes two PDFs. Use the CV alone unless a letter is requested.';
+ return label+(extra.length?' Employer also requires '+extra.join(' · '):'');
 }
 function requiredPackChecks(j){
  const checks=packPolicyFor(j)===previousPackPolicy?['G4.1 source and recipe',...packChecks.slice(1)]:packChecks;
- return packFormats(j).length>2?[...checks,'requested Word files opened, rendered and matched to the PDFs']:checks;
+ return packFormats(j).some(f=>f.ext==='docx')?[...checks,'requested Word files opened, rendered and matched to the PDFs']:checks;
 }
 const preparationStatuses=['Approved for preparation','Approved for Application','Awaiting document upload'];
 const reviewStatuses=['Awaiting Alex QA','Application prepared','Ready for Application'];
 
 function packRequestKey(j,policy=packPolicyFor(j)){
- return JSON.stringify([policy,j.id,j.company,j.role,j.url,j.preparationRequestedAt||'',wordRequirements(j)]);
+ return JSON.stringify([policy,j.id,j.company,j.role,j.url,j.preparationRequestedAt||'',wordRequirements(j),...(policy===exceptionPolicy?[coverReason(j)]:[])]);
 }
 function packTermsKey(j){
  return JSON.stringify([j.location,j.pattern,j.employment,j.salaryMin,j.salaryMax,j.salaryVerified,j.url,j.initialVerification?.jobDescription]);
@@ -1889,11 +1902,11 @@ function matchesPackFile(file,j,format){
 }
 function packFilesPresent(j,ids,docs){
  const formats=packFormats(j);
- return formats.length>=2&&Array.isArray(ids)&&ids.length===formats.length&&new Set(ids).size===ids.length&&
+ return formats.length>=1&&Array.isArray(ids)&&ids.length===formats.length&&new Set(ids).size===ids.length&&
   formats.every((format,i)=>docs.filter(d=>d.id===ids[i]).length===1&&matchesPackFile(docs.find(d=>d.id===ids[i]),j,format));
 }
 async function readPackHashes(j,ids,docs){
- if(!packFilesPresent(j,ids,docs))throw new Error('Select the two PDFs and any employer-required Word files for this vacancy.');
+ if(!packFilesPresent(j,ids,docs))throw new Error('Select the CV PDF and any employer-required files listed for this vacancy.');
  const owner=cloudUser?.id,formats=packFormats(j),files={};
  for(const [i,format] of formats.entries()){
   const file=docs.find(d=>d.id===ids[i]);
@@ -1992,7 +2005,7 @@ function catalogueMatchesReview(j,review){
  const formats=packFormats(j);
  return !!(cloudUser&&documentRecordsOwner===cloudUser.id&&!documentLoadError&&review?.fileVersion&&review.policy===packPolicyFor(j)&&
   review.requestKey===packRequestKey(j)&&review.tailoringRef?.trim?.()&&sameJson(review.word_requirements,wordRequirements(j))&&
-  formats.length>=2&&Object.keys(review.files||{}).length===formats.length&&new Set(Object.values(review.files)).size===formats.length&&
+  formats.length>=1&&Object.keys(review.files||{}).length===formats.length&&new Set(Object.values(review.files)).size===formats.length&&
   formats.every(f=>/^[a-f0-9]{64}$/.test(review.files[f.slot]))&&
   review.fileVersion===packFileVersion(j,review.fileIds,documentRecords));
 }
@@ -2077,7 +2090,7 @@ async function recordPackAction(button){
   if(!await withReleaseDeadline(cloudSynchronize()))throw new Error('Private sync is unavailable. Try again after it finishes.');
   const docs=await withReleaseDeadline(currentPackFiles(id)),current=data.jobs.find(x=>x.id===id),last=latestPackReview(current);
   if(!current||!workflowApproved(current)||stageToken!==stageKey(current))throw new Error('The vacancy or pack changed. Reopen it to review the latest version.');
-  if(!packFilesPresent(current,fileIds,docs))throw new Error('Select the CV PDF, cover letter PDF and any employer-required Word files for this vacancy.');
+  if(!packFilesPresent(current,fileIds,docs))throw new Error('Select the CV PDF and any employer-required files listed for this vacancy.');
   const isUnderReview=reviewStatuses.includes(current.status)&&last?.requestKey===requestKey&&catalogueMatchesReview(current,last);
   if((action==='handoff')===isUnderReview)throw new Error('This pack is at a different stage. Reopen the vacancy.');
   if(action==='release'&&last?.decision!=='prepared')throw new Error('A fresh handoff is required before release.');
@@ -2088,7 +2101,7 @@ async function recordPackAction(button){
   if(cloudUser?.id!==actionOwner||data.jobs.find(x=>x.id===id)!==current||stageToken!==stageKey(current))throw new Error('The vacancy changed during verification. Reopen it.');
   const recordedAt=nextVacancyTimestamp(current);
   const decision={handoff:'prepared',release:'pass',return:'return'}[action];
-  const eventPolicy=action==='handoff'?packPolicy:packPolicyFor(current);
+  const eventPolicy=action==='handoff'?freshPolicy(current):packPolicyFor(current);
   const event={decision,recordedAt,requestKey:packRequestKey(current,eventPolicy),fileIds:[...fileIds],fileVersion:packFileVersion(current,fileIds,docs),reviewNote,
    policy:eventPolicy,word_requirements:wordRequirements(current),files,tailoringRef};
   if(action==='release'){
@@ -2617,6 +2630,10 @@ function saveVacancyEdit(event,opened,defaults){
   hiringTeam:value('hiringTeam'),hiringEmployer:value('hiringEmployer'),followUp:value('followUp'),reviewFlag:value('reviewFlag'),notes:value('notes'),
   isApplied:f.has('isApplied'),isRejected:f.has('isRejected')};
  if(!o.company||!o.role)return;
+ if(f.has('coverLetterReason')){
+  const reason=String(value('coverLetterReason')||'').trim();
+  if(reason)o.cover_letter_requirement=reason;else delete o.cover_letter_requirement;
+ }
  if(f.has('wordRequirement')&&!saveWordRequirements(o,value('wordRequirement'),value('wordRequirementEvidence'))){
   alert('Record the employer’s explicit Word instruction and source, or select PDF only.');return;
  }
@@ -2744,14 +2761,15 @@ async function prepareRequest(j){
  }
  j=current;
  if(!wordRequirements(j)){alert('Correct the employer’s file requirements before preparing the pack.');return;}
- const prompt=['Sophie, please manually prepare a tailored application for Alex’s independent QA for this vacancy using only GOLD MASTER G5 (approved Combined CV, CW-GM-G5-2026-12-27), its matching G5 production source and activation record, Professional Standards v2.1, CL-01 v1.0 and Career Intelligence Bank v1.0 in my Account Executive Career & Job Search Project.','',
+ const prompt=['Sophie, please manually prepare a tailored application for Alex’s independent QA for this vacancy using only GOLD MASTER G5 (approved Combined CV, CW-GM-G5-2026-12-27), its matching G5 production source and activation record, Professional Standards v2.1 and Career Intelligence Bank v1.0 in my Account Executive Career & Job Search Project.','',
  'Before any CV work, independently check current vacancies and Application History for this vacancy ID and official posting URL. Stop on a processed, duplicate or ambiguous match.','Vacancy ID: '+j.id,'Additional application approval: '+(j.additionalApplicationApproval?.approvedAt||'Not applicable based on current history'),'Company: '+j.company,'Role: '+j.role,'Official job link: '+(j.url||'Not recorded'),'Working pattern: '+j.pattern,'Location: '+j.location,
  'Advertised salary: '+(j.salaryText||'Not stated'),'Guaranteed base verified: '+(j.salaryVerified?'Yes, as recorded in the vacancy':'Undisclosed or unverified'),
  'Initial verification: '+(initialVerificationComplete(j)?'Complete':'Outstanding; research may continue during preparation'),'Recorded job description or summary: '+(j.initialVerification?.jobDescription||'Not captured'),'Fit rationale: '+(j.initialVerification?.fitRationale||'Not captured'),'Recorded strengths: '+(j.strengths||[]).join('; '),'Material gaps: '+(j.gaps||[]).join('; '),'Notes: '+(j.notes||''),'Status in dashboard: '+j.status,'Outstanding vacancy checks: '+[...releaseResearchChecks(j),...commercialDetails(j)].join(' · '),'Sophie’s career evidence: '+careerEvidenceQuestions(j).map(q=>q.question+' — '+(q.answer||'unanswered')).join(' | '),
  '','Craig has authorised manual preparation for this vacancy. Retain open commercial details as uncertainties. Do not present them as verified facts.',
  'Required files — '+packRequirementsLabel(j),
- 'Produce both PDFs with embedded, explicitly pinned Carlito 1.104. Generate Word only for the specific documents required above. Open and render those Word documents and check parity with the PDFs. Keep the G5 master unchanged. Work on a copy. Preserve the two-page Combined layout, 17 employment bullets (9 then 8), core skills, the buyer sentence at the end of the profile, the Commercial Approach example on page two and the exact qualifications. Use a G5- revision. Never substitute an earlier edition. Record exact source and output hashes, a reproducible tailoring recipe, evidence map, change register and section 06 editorial challenge for Alex. Check all text extraction, reading order, layout, fonts and disclosures before release.',
- 'Start with the recorded advert, research and verified career evidence. Use available facts to draft and record open questions for follow-up. Flag new adverse information and genuine duplicate risks. Review the full job description before Craig confirms release. Use the Career Intelligence Bank for career evidence and preserve any unanswered questions for Sophie. Tailor the PDF using the recorded instructions while preserving its original layout, truthful achievements, full career narrative and generally two-page format. Do not invent facts or remove core evidence to chase keywords. Stop if the exact approved Master is uncertain. Prepare a tailored cover letter and any required screening answers. Identify a named recruiter or hiring manager with evidence of exact vacancy ownership or plausible hiring responsibility; clearly distinguish confirmed, likely and unverified contacts. Provide three short, distinct manual LinkedIn drafts in outreachPlan: connection (request, max 200 characters), acceptedMessage (thank them for accepting and give relevant evidence), existingConnectionMessage (direct message if already connected, without thanking them for a new connection). Use agency relationship wording for recruiters. Never say an application has been submitted unless Craig has actually submitted it or explicitly label a draft for use after submission. Seek direct application first, then exact LinkedIn advert, then clearly labelled manual LinkedIn search. Missing direct link or named contact alone must not block document release. Show me everything for approval. Never send an application or contact anyone without separate explicit permission.'].join('\n');
+ freshPolicy(j)===exceptionPolicy?'Include a tailored cover letter only for this recorded request — '+coverReason(j):'Prepare a tailored CV PDF. Skip optional letters. Do not generate a cover letter.',
+ 'Use embedded, explicitly pinned Carlito 1.104. Generate Word only for the specific documents required above. Open and render those Word documents and check parity with the PDFs. Keep the G5 master unchanged. Work on a copy. Preserve the two-page Combined layout, 17 employment bullets (9 then 8), core skills, the buyer sentence at the end of the profile, the Commercial Approach example on page two and the exact qualifications. Use a G5- revision. Never substitute an earlier edition. Record exact source and output hashes, a reproducible tailoring recipe, evidence map, change register and section 06 editorial challenge for Alex. Check all text extraction, reading order, layout, fonts and disclosures before release.',
+ 'Start with the recorded advert, research and verified career evidence. Use available facts to draft and record open questions for follow-up. Flag new adverse information and genuine duplicate risks. Review the full job description before Craig confirms release. Use the Career Intelligence Bank for career evidence and preserve any unanswered questions for Sophie. Tailor the PDF using the recorded instructions while preserving its original layout, truthful achievements, full career narrative and generally two-page format. Do not invent facts or remove core evidence to chase keywords. Stop if the exact approved Master is uncertain. Prepare any required screening answers. Identify a named recruiter or hiring manager with evidence of exact vacancy ownership or plausible hiring responsibility; clearly distinguish confirmed, likely and unverified contacts. Provide three short, distinct manual LinkedIn drafts in outreachPlan: connection (request, max 200 characters), acceptedMessage (thank them for accepting and give relevant evidence), existingConnectionMessage (direct message if already connected, without thanking them for a new connection). Use agency relationship wording for recruiters. Never say an application has been submitted unless Craig has actually submitted it or explicitly label a draft for use after submission. Seek direct application first, then exact LinkedIn advert, then clearly labelled manual LinkedIn search. Missing direct link or named contact alone must not block document release. Show me everything for approval. Never send an application or contact anyone without separate explicit permission.'].join('\n');
  const done=()=>alert('Application preparation brief copied. Open this ChatGPT Project and paste it into the chat. Changing dashboard status alone does not notify ChatGPT.');
  if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(prompt).then(done).catch(()=>window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt));}else{window.prompt('Copy this request and paste it into this ChatGPT Project:',prompt);}
 }
