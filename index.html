@@ -1607,6 +1607,9 @@ async function loadDocuments(){
   if(cloudUser?.id!==owner)return;
   documentRecords=files;documentRecordsOwner=owner;documentLoadError=false;
   forgetReleases();
+  await Promise.all(data.jobs.filter(agencyCandidate).map(j=>readAgencyReview(j,files)));
+  if(cloudUser?.id!==owner)return;
+  if(agencyProofs.size)refreshPackViews();
   for(const job of data.jobs.filter(j=>j.status==='Ready for Application'&&activeVacancy(j)))await checkReleasedBytes(job,files);
   if(cloudUser?.id!==owner)return;
   documentStatus('Private document library ready. Earlier versions stay in private review history.');
@@ -1950,13 +1953,99 @@ async function readPackHashes(j,ids,docs){
 // A local event is a request, never a release credential. Keep proof only in this session.
 const packReads=new Map();
 let releaseSyncOwner=null;
+// Agency review is a separate, server-scoped consent. It never grants an application release.
+const agencyProofs=new Map(),agencyPending=new Set(),agencyReads=new Map();
+function agencyCandidate(j){
+ const h=latestPackReview(j);
+ return !!(j&&cloudEnabled&&cloudUser?.id&&releaseSyncOwner===cloudUser.id&&j.status==='Awaiting Alex QA'&&
+  j.recruitmentRoute==='Agency'&&unconfirmedRecruiterClient(j)&&workflowApproved(j)&&
+  h?.decision==='prepared'&&h.policy===packPolicy&&handoffReference(h)&&catalogueMatchesReview(j,h)&&
+  Object.keys(h.files).length===1&&h.files['cv.pdf']&&releaseBlockers(j).length===1);
+}
+function agencyState(j){
+ const s=agencyProofs.get(j?.id);
+ return s&&s.owner===cloudUser?.id&&sameJson(s.job,j)&&agencyCandidate(j)?s:null;
+}
+function agencyEvidence(proof,j,owner){
+ const h=latestPackReview(j);
+ return !!(owner&&proof?.scope==='agency_only'&&proof.owner_id===owner&&proof.job_id===j.id&&
+  proof.revision===h.tailoringRef&&proof.cv===h.files['cv.pdf']&&proof.reference===handoffReference(h)&&
+  sameJson(proof.handoff,h)&&((proof.authorised_at===null&&proof.warning_acknowledged===false)||
+  (typeof proof.authorised_at==='string'&&Number.isFinite(Date.parse(proof.authorised_at))&&proof.warning_acknowledged===true)));
+}
+async function agencyRequest(job,owner,stamp=null){
+ const h=latestPackReview(job);
+ const {data:proof,error}=await withReleaseDeadline(cloudClient.rpc('ae_review_agency_cv',{
+  p_job:job.id,p_revision:h.tailoringRef,p_cv:h.files['cv.pdf'],p_expected_at:stamp,
+  p_action:stamp?'authorise_agency_only_acknowledge_duplicate_risk':'inspect'
+ }));
+ if(error||!agencyEvidence(proof,job,owner))throw new Error('Agency review could not be verified. Refresh and check the current CV.');
+ return proof;
+}
+async function readAgencyReview(j,files){
+ if(!agencyCandidate(j)||agencyPending.has(j.id))return;
+ const token=Symbol(),owner=cloudUser.id,job=structuredClone(j),h=latestPackReview(job);
+ agencyReads.set(j.id,token);
+ agencyProofs.delete(j.id);
+ try{
+  const proof=await agencyRequest(job,owner);
+  const hashes=await withReleaseDeadline(readPackHashes(job,h.fileIds,files));
+  const current=data.jobs.find(v=>v.id===job.id);
+  if(agencyReads.get(job.id)!==token||!sameJson(hashes,h.files)||!sameJson(current,job)||
+     !agencyCandidate(current)||cloudUser?.id!==owner||agencyPending.has(job.id))return;
+  agencyProofs.set(j.id,{job,owner,when:proof.authorised_at});
+ }catch(_){/* The ordinary employer identity hold remains in place. */}
+ finally{if(agencyReads.get(j.id)===token)agencyReads.delete(j.id)}
+}
+async function recordAgencyReview(button){
+ const id=button.dataset.agencyReview,initial=data.jobs.find(x=>x.id===id),s=agencyState(initial);
+ if(!s||s.when||agencyPending.has(id))return;
+ const {owner,job}=s,h=latestPackReview(job);
+ const prompt='Authorise agency review only for '+job.company+' — '+job.role+'?\n\nDuplicate risk: the agency has not named its client. You may already have applied. Confirm the employer before agreeing to any onward submission.\n\nThis records your decision for this CV only. Nothing will be sent.';
+ if(!confirm(prompt))return;
+ const unchanged=()=>{const current=data.jobs.find(x=>x.id===id);return cloudUser?.id===owner&&agencyCandidate(current)&&sameJson(current,job)};
+ button.disabled=true;agencyPending.add(id);agencyReads.delete(id);
+ try{
+  if(!await withReleaseDeadline(cloudSynchronize())||!unchanged())throw new Error('The vacancy changed. Refresh before authorising.');
+  const files=await withReleaseDeadline(currentPackFiles(id));
+  const hashes=await withReleaseDeadline(readPackHashes(job,h.fileIds,files));
+  if(!unchanged()||!sameJson(hashes,h.files))throw new Error('The CV changed. Review the latest document first.');
+  const {data:row,error}=await withReleaseDeadline(cloudClient.from('ae_workspace').select('content,updated_at').eq('user_id',owner).maybeSingle());
+  if(error||!row?.updated_at||!sameJson(row.content?.jobs?.find(j=>j.id===id),job)||!unchanged())
+   throw new Error('The private vacancy changed. Refresh and review it again.');
+  const signed=await agencyRequest(job,owner,row.updated_at);
+  if(!unchanged()||!signed.authorised_at)throw new Error('Refresh to verify your agency review decision.');
+  const check=await agencyRequest(job,owner);
+  if(!unchanged()||check.authorised_at!==signed.authorised_at)throw new Error('Refresh to verify your agency review decision.');
+  agencyProofs.set(id,{job,owner,when:check.authorised_at});
+ }catch(e){
+  agencyProofs.delete(id);
+  alert((e.message||'Agency review unavailable.')+' Reopen the vacancy to check the saved decision. Nothing was sent.');
+ }finally{agencyPending.delete(id);button.disabled=false;refreshPackViews()}
+}
+function agencyPanel(j,s){
+ const saved=!!s.when;
+ const heading=saved?'Authorised for agency review only':'Agency review only';
+ const busy=agencyPending.has(j.id);
+ return '<section class="bulletbox" data-agency-panel><h3>'+heading+'</h3>'+
+  '<p>CV checks passed · '+esc(latestPackReview(j).tailoringRef)+'</p>'+
+  '<p><strong>Duplicate warning</strong> · The agency has not named its client. You may already have applied to the same employer.</p>'+
+  '<p>Confirm the client and check your application history before allowing the agency to forward your CV.</p>'+
+  (saved?'<p role="status"><strong>Decision saved</strong> · '+esc(new Date(s.when).toLocaleString('en-GB'))+'. Nothing was sent.</p>':
+   '<p>This records your permission for the agency to review this CV. You still control sharing and submission.</p>'+
+   '<div class="actions"><button type="button" class="btn small primary" data-agency-review="'+esc(j.id)+'" '+(busy?'disabled':'')+'>'+(busy?'Saving decision…':'Authorise agency review only')+'</button></div>')+
+   '<p class="tiny">Employer release stays on hold until the client is identified.</p></section>';
+}
 function forgetReleases(){
+ agencyProofs.clear();agencyReads.clear();
  packReads.clear();packReceipts.clear();
 }
 function syncUnavailable(){
  releaseSyncOwner=null;forgetReleases();refreshPackViews();
 }
 function displayPackStatus(j){
+ const s=agencyState(j);
+ if(s)return s.when?'Authorised for agency review only':'Agency review available';
  return j?.status==='Ready for Application'&&!workflowReady(j)?'Awaiting Alex QA':j?.status;
 }
 function receiptKey(j,review){
@@ -2067,6 +2156,8 @@ function packStageControls(j,docs){
  const reviewing=reviewStatuses.includes(j.status)&&complete;
  const action=(key,label,disabled=false)=>'<button type="button" class="btn small" data-pack-action="'+key+'" data-pack-job="'+esc(j.id)+'" '+(disabled?'disabled':'')+'>'+label+'</button>';
  if(reviewing){
+  const agency=agencyState(j);
+  if(agency)return agencyPanel(j,agency)+'<details><summary>Review reference and corrections</summary><label for="pack-review-note">Instructions for Sophie</label><textarea id="pack-review-note" rows="2">'+esc(handoffReference(latest))+'</textarea><div class="actions">'+action('return','Return to Sophie')+'</div></details>';
   const checks=releaseBlockers(j),reference=handoffReference(latest);
   if(latest.decision!=='prepared')checks.push('The prior release needs a new handoff. Reload the files or return the pack to Sophie for review.');
   return '<section class="bulletbox"><h3>Alex quality assurance</h3>'+(packPolicyFor(j)===previousPackPolicy?'<p><b>Earlier G4.1 pack.</b> Return for preparation to rebuild from GOLD MASTER G5.1.</p>':[packPolicy,exceptionPolicy].includes(packPolicyFor(j))?'<p>GOLD MASTER G5.1</p>':'<p>GOLD MASTER G5</p>')+'<p>'+esc(packRequirementsLabel(j))+'</p><p>Application revision · '+esc(latest.tailoringRef)+'</p><p>Craig can confirm release after Alex’s independent assessment and verification of this revision.</p><ul>'+requiredPackChecks(j).map(check=>'<li>'+esc(check)+'</li>').join('')+'</ul><p>'+(reference?'The server will verify the recorded review reference. Replace it with change instructions only if returning the pack.':'Enter the exact review reference to release the pack, or describe changes to return it.')+'</p>'+(checks.length?'<p>'+esc(checks.join(' · '))+'</p>':'')+'<label for="pack-review-note">Alex review reference</label><textarea id="pack-review-note" rows="2">'+esc(reference)+'</textarea><div class="actions">'+action('release','Confirm release as Craig',checks.length>0)+action('return','Return to Sophie')+'</div></section>';
@@ -2361,7 +2452,7 @@ function drawWorkflow(){
  $('workflowHome').innerHTML=blocks.map((b,i)=>'<button class="workflow-tile" data-goto="'+b[0]+'"><span class="num">'+String(i+1).padStart(2,'0')+' / 08</span><span class="label">'+esc(b[1])+'</span><span class="bottom"><span class="count">'+(b[2]===null?'⚙':b[2])+'</span><span class="arr">↗</span></span></button>').join('');
  const needsHandoff=j=>preparationStatuses.includes(j.status)||!catalogueMatchesReview(j,latestPackReview(j));
  const stageRows=(title,rows)=>rows.length?'<h3>'+title+'</h3>'+sorted(rows).map((j,i)=>card(j,i)).join(''):'';
- $('approvedStageList').innerHTML=(approved.length?stageRows('Sophie’s preparation',approved.filter(needsHandoff))+stageRows('Alex quality assurance',approved.filter(j=>!needsHandoff(j))):'<div class="empty">No packs awaiting preparation or QA.</div>')+(held.length?'<h3>Additional applications awaiting your approval</h3>'+sorted(held).map((j,i)=>card(j,i)).join(''):'');
+ $('approvedStageList').innerHTML=(approved.length?stageRows('Sophie’s preparation',approved.filter(needsHandoff))+stageRows('Agency review only',approved.filter(j=>agencyState(j)))+stageRows('Alex quality assurance',approved.filter(j=>!needsHandoff(j)&&!agencyState(j))):'<div class="empty">No packs awaiting preparation or QA.</div>')+(held.length?'<h3>Additional applications awaiting your approval</h3>'+sorted(held).map((j,i)=>card(j,i)).join(''):'');
  $('readyStageList').innerHTML=ready.length?sorted(ready).map((j,i)=>card(j,i)+'<div class="actions" style="padding:0 18px 16px"><button class="btn small" data-open-docs="'+esc(j.id)+'">Open application pack</button><button class="btn small primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>').join(''):'<div class="empty">No prepared applications waiting to be submitted.</div>';
  const query=$('archiveSearch').value.trim().toLowerCase(),filter=$('archiveHistoryFilter').value;
  const matchingJobs=archivedJobs.filter(j=>matchesArchiveSearch(j,false,query));
@@ -2568,12 +2659,12 @@ function renderJobPack(){
  const docs=applicationFiles([j],documentRecords.filter(d=>d.job_id==='job:'+j.id)).sort((a,b)=>String(a.doc_type).localeCompare(String(b.doc_type))||String(a.original_name).localeCompare(String(b.original_name)));
  const p=j.outreachPlan||{};
  const latest=latestPackReview(j);
- const fileLabel=f=>latest?.fileIds?.includes(f.id)?([packPolicy,exceptionPolicy].includes(latest.policy)?' · G5.1':[priorCV,priorException].includes(latest.policy)?' · G5':'')+(workflowReady(j)?' · Released file':' · Selected for review'):'';
+ const fileLabel=f=>latest?.fileIds?.includes(f.id)?([packPolicy,exceptionPolicy].includes(latest.policy)?' · G5.1':[priorCV,priorException].includes(latest.policy)?' · G5':'')+(workflowReady(j)?' · Released file':agencyState(j)?.when?' · Agency review only':' · Selected for review'):'';
  const files=docs.map(f=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--hair)"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+fileLabel(f)+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(documentNeedsReview(f)?'<div class="tiny" style="color:#9b4346">Quality review required before use.</div>':'')+'</div><div class="actions">'+layoutPreviewButton(f)+'<button type="button" class="btn small primary" data-doc-download="'+esc(f.id)+'">Download</button></div></div>').join('');
  const link=safeJobUrl(p.profileUrl),source=safeJobUrl(p.evidenceUrl);
  const message=(label,key)=>p[key]?'<div style="border:1px solid var(--hair);border-radius:9px;padding:12px;margin:10px 0;font-size:13px;line-height:1.55"><div class="sectionhead" style="margin-bottom:7px"><strong>'+label+'</strong><button type="button" class="btn small" data-copy-outreach="'+key+'">Copy</button></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p[key])+'</div></div>':'';
  const outreach=p.name&&!isRejectedApplication(j)?'<h3 style="margin:16px 0 8px">LinkedIn outreach</h3><div><strong>'+esc(p.name)+'</strong> · '+esc(p.role||'')+'</div><p class="tiny" style="margin:6px 0">'+esc(p.evidence||'')+'</p><div class="actions" style="margin:8px 0">'+(link?'<a class="btn small" href="'+esc(link)+'" target="_blank" rel="noopener noreferrer">Open LinkedIn profile ↗</a>':'')+(source?'<a class="btn small" href="'+esc(source)+'" target="_blank" rel="noopener noreferrer">Contact evidence ↗</a>':'')+'</div><p class="tiny">'+esc(p.instruction||'Send manually when appropriate.')+'</p>'+message('1. Connection request','connection')+message('2. After connection accepted','acceptedMessage')+message('3. Already connected','existingConnectionMessage')+(!p.acceptedMessage&&!p.existingConnectionMessage?message('Legacy post-application draft','message'):''):'<h3 style="margin:16px 0 8px">LinkedIn outreach</h3><p class="tiny">No verified outreach plan prepared for this vacancy yet.</p>';
- el.innerHTML='<section class="panel panelpad" style="margin:0 0 18px"><div class="sectionhead" style="margin-bottom:8px"><h3>Application pack</h3>'+pill(workflowReady(j)?'Ready to apply':j.status==='Awaiting Alex QA'?'Awaiting Alex QA':docs.length?'Files available':'Awaiting preparation',workflowReady(j)?'good':'')+'</div>'+(files||'<p class="tiny">'+(!cloudUser?'Sign in to see private documents.':documentsLoading?'Loading private files…':documentLoadError?'Unable to load private files.':'No prepared files for this vacancy yet.')+'</p>')+(!processedVacancy(j)?commercialNotice(j):'')+packStageControls(j,docs)+outreach+(workflowReady(j)?'<div class="actions" style="margin-top:14px"><button type="button" class="btn primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>':'')+'</section>';
+ el.innerHTML='<section class="panel panelpad" style="margin:0 0 18px"><div class="sectionhead" style="margin-bottom:8px"><h3>Application pack</h3>'+pill(workflowReady(j)?'Ready to apply':j.status==='Awaiting Alex QA'?displayPackStatus(j):docs.length?'Files available':'Awaiting preparation',workflowReady(j)?'good':'')+'</div>'+(files||'<p class="tiny">'+(!cloudUser?'Sign in to see private documents.':documentsLoading?'Loading private files…':documentLoadError?'Unable to load private files.':'No prepared files for this vacancy yet.')+'</p>')+(agencyState(j)?packStageControls(j,docs)+commercialNotice(j):(!processedVacancy(j)?commercialNotice(j):'')+packStageControls(j,docs))+outreach+(workflowReady(j)?'<div class="actions" style="margin-top:14px"><button type="button" class="btn primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>':'')+'</section>';
 }
 
 function careerEvidenceQuestions(j){
@@ -3178,6 +3269,7 @@ $('docFilter').onchange=renderDocumentList;
 document.addEventListener('click',e=>{
  const initial=e.target.closest('[data-copy-initial-outreach]');if(initial){copyInitialOutreach(initial);return;}
  const copy=e.target.closest('[data-copy-outreach]');if(copy){const j=data.jobs.find(x=>x.id===activeEdit);const value=j?.outreachPlan?.[copy.dataset.copyOutreach];if(value&&confirm('Craig, approve this LinkedIn draft for copying? No message will be sent.')){if(navigator.clipboard)navigator.clipboard.writeText(value).then(()=>{copy.textContent='Copied';},()=>{alert('Copy unavailable; select the message text manually.');});else alert('Copy unavailable; select the message text manually.');}return;}
+ const agency=e.target.closest('[data-agency-review]');if(agency){e.preventDefault();void recordAgencyReview(agency);return;}
  const pack=e.target.closest('[data-pack-action]');if(pack){void recordPackAction(pack);return;}
  const a=e.target.closest('[data-workflow-applied]');if(a){void recordWorkflowApplication(a.dataset.workflowApplied);return;}
  const add=e.target.closest('[data-add-vacancy]');if(add){openJob();return;}
