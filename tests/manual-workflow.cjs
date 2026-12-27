@@ -748,13 +748,13 @@ test('confirmed adverse terms, closure, duplicates and missing source or approva
  assert.ok(blockers({},{},[{id:'earlier',company:role.company,role:'Another role',status:'Applied'}]).length);
 });
 
-test('G5 for all fresh work. Existing reviews and releases keep their G4.1 policy until returned',()=>{
+test('G5.1 for all fresh work. Existing reviews and releases keep their G4.1 policy until returned',()=>{
  const {ctx}=dashboard([],privateStore());
- const old='G4.1 / PDF-first / Carlito 1.104 / v1', gold='G5 / CV PDF / Carlito 1.104 / v2';
+ const old='G4.1 / PDF-first / Carlito 1.104 / v1', gold='G5.1 / CV PDF / Carlito 1.104 / v3';
  const v=vacancy('master','Testing',90);
  v.status='Approved for preparation';
  assert.equal(JSON.parse(ctx.packRequestKey(v))[0],gold);
- assert.equal(ctx.requiredPackChecks(v)[0],'G5 source and recipe');
+ assert.equal(ctx.requiredPackChecks(v)[0],'G5.1 source and recipe');
  v.status='Awaiting Alex QA';
  v.packReviewLog=[{decision:'prepared',policy:old}];
  assert.equal(ctx.requiredPackChecks(v)[0],'G4.1 source and recipe');
@@ -766,7 +766,7 @@ test('G5 for all fresh work. Existing reviews and releases keep their G4.1 polic
  assert.equal(ctx.packPolicyFor(v),gold);
  v.status='Awaiting Alex QA';
  v.packReviewLog.push({decision:'prepared',policy:gold});
- assert.equal(ctx.requiredPackChecks(v)[0],'G5 source and recipe');
+ assert.equal(ctx.requiredPackChecks(v)[0],'G5.1 source and recipe');
  assert.equal(JSON.parse(ctx.packRequestKey(v))[0],gold);
 });
 
@@ -829,4 +829,24 @@ test('Only superseded, unreleased review files disappear when the G5 CV replaces
  j.packReviewLog.splice(1,0,{...old,decision:'pass'});
  assert.deepEqual(seen(),['old','letter','new','other']);
  assert.equal(docs.length,4);
+});
+
+test('G5.1 respects existing reviews, binds new source checks and hides earlier unreleased files',()=>{
+ const {ctx}=dashboard([],privateStore()),j=vacancy('job1','Example',90);
+ const old='G5 / CV PDF / Carlito 1.104 / v2',gold='G5.1 / CV PDF / Carlito 1.104 / v3';
+ j.status='Awaiting Alex QA';
+ j.packReviewLog=[{policy:old,decision:'prepared',fileIds:['previous']}];
+ assert.equal(ctx.packPolicyFor(j),old);
+ assert.equal(ctx.requiredPackChecks(j)[0],'G5 source and recipe');
+ j.status='Approved for preparation';
+ assert.equal(ctx.packPolicyFor(j),gold);
+ j.status='Awaiting Alex QA';
+ j.packReviewLog.push({policy:gold,decision:'prepared',fileIds:['current']});
+ assert.equal(ctx.requiredPackChecks(j)[0],'G5.1 source and recipe');
+ assert.deepEqual(Array.from(ctx.applicationFiles([j],['previous','current'].map(id=>({id,job_id:'job:job1',doc_type:'CV'}))),f=>f.id),['current']);
+ assert.equal(ctx.workflowReady(j),false);
+ const page=fs.readFileSync(path.join(__dirname,'..','index.html'),'utf8');
+ assert.match(page,/Keep both original Commercial Approach paragraphs verbatim under Core Skills/);
+ assert.match(page,/Match and order Core Skills to the full advert/);
+ assert.doesNotMatch(page,/Commercial Approach example on page two/);
 });
