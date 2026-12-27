@@ -850,3 +850,91 @@ test('G5.1 respects existing reviews, binds new source checks and hides earlier 
  assert.match(page,/Match and order Core Skills to the full advert/);
  assert.doesNotMatch(page,/Commercial Approach example on page two/);
 });
+
+async function agencyFixture(){
+ const store=privateStore(),id='agency-fixture';
+ const job={...vacancy(id,'Fixture agency',89),status:'Approved for preparation',preparationRequestedAt:'2029-01-01T00:00:00Z',recruitmentRoute:'Agency'};
+ job.initialVerification.recruitmentRoute='Agency';
+ store.row.content.jobs=[job];
+ const ui=dashboard([],store),{run,ctx,element}=ui;
+ const current=()=>run('data.jobs[0]');
+ await ctx.cloudSynchronize();
+ element('pack-tailoring-ref').value='Fixture revision A';
+ element('pack-review-note').value='Review reference: Fixture QA';
+ element('pack-file-0').value=addFile(store,id,'cv.pdf');
+ await ctx.recordPackAction({dataset:{packAction:'handoff',packJob:id}});
+ assert.equal(current().status,'Awaiting Alex QA');
+ const h=structuredClone(current().packReviewLog.at(-1));
+ store.recordAssessment(id,'Fixture QA');
+ store.consents=0;
+ store.rpc=async(name,p)=>{
+  assert.equal(name,'ae_review_agency_cv');
+  if(store.outOfScope||p.p_job!==id||p.p_revision!==h.tailoringRef||p.p_cv!==h.files['cv.pdf'])return {data:null};
+  if(p.p_action!=='inspect'){
+   assert.equal(p.p_action,'authorise_agency_only_acknowledge_duplicate_risk');
+   assert.equal(p.p_expected_at,store.row.updated_at);
+   store.consents++;
+   store.authorised='2030-01-01T12:01:00Z';
+  }else if(store.authorised&&store.loseReadback)return {error:{message:'No receipt'}};
+  const proof={scope:'agency_only',owner_id:'fixture-owner',job_id:id,revision:h.tailoringRef,reference:'Fixture QA',
+   cv:h.files['cv.pdf'],handoff:h,authorised_at:store.authorised||null,warning_acknowledged:!!store.authorised};
+  store.changeProof?.(proof);
+  return {data:structuredClone(proof)};
+ };
+ const inspect=async()=>{run('forgetReleases()');await ctx.readAgencyReview(current(),store.files)};
+ const authorise=()=>ctx.recordAgencyReview({dataset:{agencyReview:id}});
+ const controls=()=>ctx.packStageControls(current(),store.files);
+ await inspect();
+ return {...ui,store,current,authorise,inspect,controls};
+}
+test('Agency review requires a separate warning, persists on recheck and never releases or submits',async()=>{
+ const f=await agencyFixture(),before=structuredClone(f.store.row);
+ assert.match(f.controls(),/Authorise agency review only/);
+ assert.match(f.controls(),/Duplicate warning/);
+ assert.doesNotMatch(f.controls(),/data-pack-action="release"/);
+ const yes=f.ctx.confirm;
+ f.ctx.confirm=msg=>{assert.match(msg,/Duplicate risk/);return false};
+ await f.authorise();assert.equal(f.store.consents,0);
+ f.ctx.confirm=yes;
+ await f.authorise();
+ assert.deepEqual(f.alerts,[]);
+ assert.equal(f.store.consents,1);
+ assert.match(f.controls(),/Decision saved/);
+ await f.inspect();
+ assert.match(f.ctx.displayPackStatus(f.current()),/Authorised for agency review only/);
+ await f.authorise();assert.equal(f.store.consents,1);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ assert.match(f.ctx.releaseBlockers(f.current()).join(' '),/end employer/);
+ assert.deepEqual(f.store.row,before);
+ f.run('syncUnavailable()');
+ assert.equal(f.ctx.agencyState(f.current()),null);
+});
+test('Agency review fails closed for another role, a changed document, duplicates or a stale receipt',async()=>{
+ const f=await agencyFixture();
+ f.store.outOfScope=true;await f.inspect();await f.authorise();
+ assert.doesNotMatch(f.controls(),/data-agency-review/);
+ f.store.outOfScope=false;
+ for(const key of ['scope','owner_id','job_id','revision','reference','cv','handoff','warning_acknowledged']){
+  f.store.changeProof=p=>{p[key]='bad'};
+  await f.inspect();assert.equal(f.ctx.agencyState(f.current()),null,key);await f.authorise();
+ }
+ delete f.store.changeProof;
+ await f.inspect();
+ f.run("data.history.push({sourceJobId:data.jobs[0].id,url:data.jobs[0].url,status:'Applied'})");
+ assert.equal(f.ctx.agencyState(f.current()),null);await f.authorise();
+ f.run('data.history=[]');await f.inspect();
+ f.store.bytes.set(f.store.files[0].id,Buffer.from('%PDF-1.7\nchanged\n%%EOF\n'));
+ await f.authorise();
+ assert.equal(f.store.consents,0);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ assert.equal(f.ctx.agencyState(f.current()),null);
+});
+test('A failed agency readback never displays a saved decision or an application release',async()=>{
+ const f=await agencyFixture();
+ f.store.loseReadback=true;await f.authorise();
+ assert.equal(f.store.consents,1);
+ assert.equal(f.ctx.agencyState(f.current()),null);
+ assert.equal(f.alerts.length,1);
+ assert.equal(f.ctx.workflowReady(f.current()),false);
+ assert.equal(f.current().status,'Awaiting Alex QA');
+});
