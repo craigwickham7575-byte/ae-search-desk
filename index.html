@@ -1538,6 +1538,25 @@ function documentNeedsReview(f){
  return (name.endsWith('.pdf')&&size>0&&size<12000)||(name.endsWith('.docx')&&size>0&&size<16000);
 }
 
+// Earlier unreleased handoffs keep their proof in the private review history.
+// Do not offer their files for application after a G5 replacement.
+function applicationFiles(jobs,files){
+ const prior=new Set(),keep=new Set();
+ for(const j of jobs||[]){
+  const latest=latestPackReview(j);
+  if(!latest)continue;
+  for(const h of j.packReviewLog){
+   if(!Array.isArray(h?.fileIds))continue;
+   const superseded=h!==latest&&h.decision==='prepared'&&[packPolicy,exceptionPolicy].includes(latest.policy)&&
+    ['prepared','pass'].includes(latest.decision)&&Array.isArray(latest.fileIds)&&latest.fileIds.length>0;
+   for(const id of h.fileIds){
+    if(superseded)prior.add('job:'+j.id+'/'+id);
+    else if(h===latest||h.decision==='pass')keep.add(id);
+   }
+  }
+ }
+ return files.filter(f=>!['CV','Cover letter'].includes(f.doc_type)||keep.has(f.id)||!prior.has(f.job_id+'/'+f.id));
+}
 function renderDocumentList(){
  if(!$('docList'))return;
  const picked=$('docFilter').value;
@@ -1547,9 +1566,10 @@ function renderDocumentList(){
    if('job:'+linkedVacancy(h)?.id===picked)keys.add('history:'+h.id);
   }
  }
- const docs=picked?documentRecords.filter(x=>keys.has(x.job_id)):[];
+ const current=applicationFiles(data.jobs,documentRecords);
+ const docs=picked?current.filter(x=>keys.has(x.job_id)):[];
  const suspect=docs.filter(documentNeedsReview);
- $('docsCount').textContent=documentRecords.length+' '+(documentRecords.length===1?'file':'files');
+ $('docsCount').textContent=current.length+' '+(current.length===1?'file':'files');
  if(!cloudUser||!cloudClient){$('docList').innerHTML='<div class="panel panelpad tiny">Sign in to Supabase using Settings & backup to access your private documents.</div>';return;}
  if(!docs.length){$('docList').innerHTML='<div class="panel panelpad tiny">'+(picked?'No saved documents for this application.':'Select a vacancy above to view its private files.')+'</div>';return;}
  if(suspect.length)documentStatus(suspect.length+' small CV/cover-letter file(s) require quality review. Original copies remain available for audit; do not use them for fresh applications.');
@@ -1589,7 +1609,7 @@ async function loadDocuments(){
   forgetReleases();
   for(const job of data.jobs.filter(j=>j.status==='Ready for Application'&&activeVacancy(j)))await checkReleasedBytes(job,files);
   if(cloudUser?.id!==owner)return;
-  documentStatus('Private document library ready. '+documentRecords.length+' files secured to your sign-in account. Nothing is posted in the public GitHub repository.');
+  documentStatus('Private document library ready. Earlier versions stay in private review history.');
  }catch(e){documentLoadError=true;documentStatus('Could not load documents: '+(e.message||String(e)));}
  finally{documentsLoading=false;drawDocuments();if(activeView==='interviews')drawInterviews();refreshPackViews()}
 }
@@ -2539,10 +2559,10 @@ async function syncPreparationApproval(id,requestedAt,owner){
 function renderJobPack(){
  const el=$('jobApplicationPack');if(!el||modalType!=='job')return;
  const j=data.jobs.find(x=>x.id===activeEdit);if(!j)return;
- const docs=documentRecords.filter(d=>d.job_id==='job:'+j.id).sort((a,b)=>String(a.doc_type).localeCompare(String(b.doc_type))||String(a.original_name).localeCompare(String(b.original_name)));
+ const docs=applicationFiles([j],documentRecords.filter(d=>d.job_id==='job:'+j.id)).sort((a,b)=>String(a.doc_type).localeCompare(String(b.doc_type))||String(a.original_name).localeCompare(String(b.original_name)));
  const p=j.outreachPlan||{};
  const latest=latestPackReview(j);
- const fileLabel=f=>latest?.fileIds?.includes(f.id)?(workflowReady(j)?' · Released file':' · Selected for review'):'';
+ const fileLabel=f=>latest?.fileIds?.includes(f.id)?([packPolicy,exceptionPolicy].includes(latest.policy)?' · G5':'')+(workflowReady(j)?' · Released file':' · Selected for review'):'';
  const files=docs.map(f=>'<div style="display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;padding:11px 0;border-top:1px solid var(--hair)"><div><strong>'+esc(f.original_name)+'</strong><div class="tiny">'+esc(f.doc_type)+fileLabel(f)+' · '+(Number(f.file_size||0)/1024).toFixed(0)+' KB</div>'+(documentNeedsReview(f)?'<div class="tiny" style="color:#9b4346">Quality review required before use.</div>':'')+'</div><div class="actions">'+layoutPreviewButton(f)+'<button type="button" class="btn small primary" data-doc-download="'+esc(f.id)+'">Download</button></div></div>').join('');
  const link=safeJobUrl(p.profileUrl),source=safeJobUrl(p.evidenceUrl);
  const message=(label,key)=>p[key]?'<div style="border:1px solid var(--hair);border-radius:9px;padding:12px;margin:10px 0;font-size:13px;line-height:1.55"><div class="sectionhead" style="margin-bottom:7px"><strong>'+label+'</strong><button type="button" class="btn small" data-copy-outreach="'+key+'">Copy</button></div><div style="white-space:pre-wrap;overflow-wrap:anywhere">'+esc(p[key])+'</div></div>':'';
