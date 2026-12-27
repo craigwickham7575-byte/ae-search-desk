@@ -205,14 +205,14 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review, Craig
  assert.equal(ctx.workflowReady(job()),false);
 
  element('pack-file-0').value=addFile(store,primary.id,'cv.pdf');
- element('pack-file-1').value=addFile(store,primary.id,'letter.pdf');
+ assert.deepEqual(Array.from(ctx.packFormats(job()),x=>x.slot),['cv.pdf']);
  element('pack-tailoring-ref').value='Private recipe reference 1';
  await ctx.currentPackFiles(primary.id);
  assert.equal(ctx.workflowReady(job()),false,'file delivery must not release a pack');
  await packAction('handoff');
  assert.equal(storedJob().status,'Awaiting Alex QA');
  assert.equal(ctx.workflowReady(job()),false);
- assert.equal(storedJob().packReviewLog[0].fileIds.length,2);
+ assert.equal(storedJob().packReviewLog[0].fileIds.length,1);
  assert.equal(storedJob().packReviewLog[0].files['cv.pdf'],createHash('sha256').update(store.bytes.get('file-0')).digest('hex'));
  assert.equal(storedJob().packReviewLog[0].tailoringRef,'Private recipe reference 1');
 
@@ -230,7 +230,7 @@ test('researched discovery to Craig approval, Sophie handoff, Alex review, Craig
  const persisted=reloaded.run("data.jobs.find(j=>j.id==='candidate-a')");
  assert.equal(reloaded.ctx.workflowReady(persisted),false,'a fresh session must verify the private files');
  await reloaded.ctx.currentPackFiles(primary.id);
- assert.equal(reloaded.ctx.workflowReady(persisted),true,'two PDFs, review evidence and owner release survive reload');
+ assert.equal(reloaded.ctx.workflowReady(persisted),true,'one CV PDF, review evidence and owner release survive reload');
  const prior=Buffer.from(store.bytes.get('file-0'));
  store.bytes.get('file-0')[10] ^= 1;
  await reloaded.ctx.currentPackFiles(primary.id);
@@ -414,7 +414,7 @@ test('an unavailable browser store prevents a local-only success receipt',async(
 
 async function packFixture(requirements={}) {
  const store=privateStore(),id='pack-review';
- const job={...vacancy(id,'Synthetic pack employer',88),status:'Approved for preparation',preparationRequestedAt:'2029-01-01T00:00:00Z',word_requirements:requirements};
+ const job={...vacancy(id,'Synthetic pack employer',88),status:'Approved for preparation',preparationRequestedAt:'2029-01-01T00:00:00Z',word_requirements:requirements,cover_letter_requirement:'Required by employer in the application form'};
  store.row.content.jobs=[job];
  const ui=dashboard([],store);
  await ui.ctx.cloudSynchronize();
@@ -746,4 +746,67 @@ test('confirmed adverse terms, closure, duplicates and missing source or approva
  }
  assert.ok(blockers({},{},[{id:'another',url:role.url,sourceJobId:role.id,status:'Applied'}]).length);
  assert.ok(blockers({},{},[{id:'earlier',company:role.company,role:'Another role',status:'Applied'}]).length);
+});
+
+test('G5 for all fresh work. Existing reviews and releases keep their G4.1 policy until returned',()=>{
+ const {ctx}=dashboard([],privateStore());
+ const old='G4.1 / PDF-first / Carlito 1.104 / v1', gold='G5 / CV PDF / Carlito 1.104 / v2';
+ const v=vacancy('master','Testing',90);
+ v.status='Approved for preparation';
+ assert.equal(JSON.parse(ctx.packRequestKey(v))[0],gold);
+ assert.equal(ctx.requiredPackChecks(v)[0],'G5 source and recipe');
+ v.status='Awaiting Alex QA';
+ v.packReviewLog=[{decision:'prepared',policy:old}];
+ assert.equal(ctx.requiredPackChecks(v)[0],'G4.1 source and recipe');
+ assert.equal(JSON.parse(ctx.packRequestKey(v))[0],old);
+ v.status='Ready for Application';
+ v.packReviewLog.push({decision:'pass',policy:old});
+ assert.equal(ctx.packPolicyFor(v),old);
+ v.status='Approved for preparation';
+ assert.equal(ctx.packPolicyFor(v),gold);
+ v.status='Awaiting Alex QA';
+ v.packReviewLog.push({decision:'prepared',policy:gold});
+ assert.equal(ctx.requiredPackChecks(v)[0],'G5 source and recipe');
+ assert.equal(JSON.parse(ctx.packRequestKey(v))[0],gold);
+});
+
+test('CV only, cover exception, change of scope, earlier G5 and separate Word request', async()=>{
+ const {ctx}=dashboard([],privateStore()), j=vacancy('x','Example',90);
+ const slots=()=>Array.from(ctx.packFormats(j),f=>f.slot);
+ assert.deepEqual(slots(),['cv.pdf']);
+ assert.match(ctx.packRequirementsLabel(j),/CV PDF only/);
+ const key=ctx.packRequestKey(j);
+ j.cover_letter_requirement='Employer requires a letter on form A';
+ assert.deepEqual(slots(),['cv.pdf','letter.pdf']);
+ const pair=ctx.packRequestKey(j);
+ assert.notEqual(pair,key);
+ j.cover_letter_requirement='A different instruction';
+ assert.notEqual(pair,ctx.packRequestKey(j));
+ delete j.cover_letter_requirement;
+ assert.equal(key,ctx.packRequestKey(j));
+ j.word_requirements={'cv.docx':'Employer instruction'};
+ assert.deepEqual(slots(),['cv.pdf','cv.docx']);
+ assert.match(ctx.requiredPackChecks(j).at(-1),/Word files/);
+ j.word_requirements={'letter.docx':'Employer instruction'};
+ assert.deepEqual(slots(),['cv.pdf','letter.pdf','letter.docx']);
+ j.word_requirements={};
+ j.status='Awaiting Alex QA';
+ j.packReviewLog=[{decision:'prepared',policy:'G5 / PDF-first / Carlito 1.104 / v1'}];
+ assert.deepEqual(slots(),['cv.pdf','letter.pdf']);
+ j.status='Approved for preparation';
+ assert.deepEqual(slots(),['cv.pdf']);
+ j.cover_letter_requirement={};assert.deepEqual(slots(),[]);
+});
+test('mandatory letter cannot be skipped, extra files cannot become part of a CV approval',async()=>{
+ const f=await packFixture();
+ f.select('cv.pdf');
+ await f.action('handoff');
+ assert.equal(f.current().status,'Approved for preparation');
+ assert.match(f.alerts.pop(),/employer-required/);
+ f.select('letter.pdf');
+ const j={...f.current()};delete j.cover_letter_requirement;
+ const ids=f.store.files.map(x=>x.id);
+ assert.equal(f.ctx.packFilesPresent(j,ids,f.store.files),false);
+ assert.equal(f.ctx.packFilesPresent(j,ids.slice(0,1),f.store.files),true);
+ assert.equal(f.ctx.packFilesPresent(j,ids.slice(1),f.store.files),false);
 });
