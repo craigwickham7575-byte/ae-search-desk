@@ -131,7 +131,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 
 
  <section class="view" id="view-approved"><div class="flow-page-head"><div><h2>Preparation &amp; Alex QA</h2><p>Record Sophie’s handoff. Craig confirms release after Alex’s independent assessment.</p></div></div><div class="panel" id="approvedStageList"></div></section>
- <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Record a submission only after you apply to a confirmed employer.</p></div></div><section id="agencyReadyList" class="panel" aria-label="Agency review only" style="margin-bottom:20px" hidden></section><div class="panel" id="readyStageList"></div></section>
+ <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Record an application after you send it to the employer or agency.</p></div></div><div id="submissionFeedback" role="status" aria-live="polite" class="notice" style="margin-bottom:14px" hidden></div><section id="agencyReadyList" class="panel" aria-label="Agency review only" style="margin-bottom:20px" hidden></section><div class="panel" id="readyStageList"></div></section>
  <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Closed &amp; archived applications</h2><p>Review past outcomes, correspondence and application files.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Application outcomes and archived history</h3><div class="actions"><select id="archiveHistoryFilter" class="sortselect" aria-label="Filter closed applications by outcome"><option value="any">All outcomes</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option><option value="otherClosed">Other closed outcomes</option></select><span class="pill" id="archivedHistoryCount"></span></div></div><div class="panel" id="archivedHistoryRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div id="otherHistoryGroup"><div class="sectionhead" style="margin-top:20px"><h3>Other history</h3><span class="pill" id="otherHistoryCount"></span></div><p class="tiny">Records awaiting confirmation of submission or recruitment progress.</p><div class="panel" id="otherHistoryRows"></div></div></section>
  <section class="view" id="view-followups">
   <div class="sectionhead"><div><h2>Follow-up centre</h2><p>Review drafts, record messages you sent and close reminders. Completed actions stay in Application History.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
@@ -1433,7 +1433,7 @@ function drawHistory(){
   const role=link?`<a class="joblink" href="${esc(link)}" target="_blank" rel="noopener noreferrer">${title} ↗</a>`:title;
   const detail=h.nextAction||(h.reactivatedAt?'Reactivated · previous outcome in activity':h.responseSummary||h.notes);
   const advice=recruitmentRouteNote(h);
-  const status=pill(h.status||'Submitted',h.status==='Applied'?'good':'warning');
+  const status=pill(h.applicationScope==='agency'&&h.status==='Applied'?'Applied to agency':h.status||'Submitted',h.status==='Applied'?'good':'warning');
   return `<div class="historyrow">
    <div><b>${esc(h.company)}</b> ${recruitmentRouteLabel(h)}<div class="history-mobile-status">${status}</div></div>
    <div>${role}<div class="rowlabel">${esc(String(detail||'').slice(0,180))}</div>
@@ -1495,11 +1495,17 @@ function reconcileApplications(workspace){
    contact:job.contact||'',editedAt:job.editedAt||''});
  }
 }
-function reconcileAppliedJobs(j){
- if(data.history.some(h=>jobMatch(h,j)))return;
+function reconcileAppliedJobs(j,workspace=data){
+ if(workspace.history.some(h=>jobMatch(h,j)||h.id==='history-from-'+j.id))return;
  const record={id:'history-from-'+j.id,company:j.company,role:j.role,url:j.url,status:'Applied',dateApplied:j.dateApplied||'',contact:j.contact||'',followUp:j.followUp||'',notes:'Application recorded from vacancy tracker. '+(j.notes||''),sourceJobId:j.id,editedAt:j.editedAt||new Date().toISOString()};
+ if(j.applicationScope==='agency'){
+  record.applicationScope='agency';
+  record.recruitmentRoute='Agency';
+  record.notes='Applied to the recruitment agency. Confirm the client and check for duplicates before agreeing to onward submission.';
+ }
  lifeSchedule(record,lifeRoutine(record));j.followUp=record.followUp;
- data.history.push(record);
+ workspace.history.push(record);
+ return record;
 }
 
 const DOC_BUCKET='ae-private-documents';
@@ -2061,7 +2067,8 @@ function agencyPanel(j,s){
   (saved?'<p role="status"><strong>Decision saved</strong> · '+esc(new Date(s.when).toLocaleString('en-GB'))+'. Nothing was sent.</p>':
    '<p>This records your permission for the agency to review this CV. You still control sharing and submission.</p>'+
    '<div class="actions"><button type="button" class="btn small primary" data-agency-review="'+esc(j.id)+'" '+(busy?'disabled':'')+'>'+(busy?'Saving decision…':'Authorise agency review only')+'</button></div>')+
-   '<p class="tiny">Employer release stays on hold until the client is identified.</p></section>';
+   '<p class="tiny">Employer release stays on hold until the client is identified.</p>'+
+  (saved?'<div class="actions">'+agencyAppliedButton(j)+'</div>':'')+'</section>';
 }
 function forgetReleases(){
  agencyProofs.clear();agencyReads.clear();
@@ -2472,6 +2479,9 @@ function archiveRows(records,history){
   return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,outcome.toLowerCase()==='rejected'?'bad':'')+cancelled+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+vacancyDetails+reopen+'</div></div>';
  }).join(''):'<div class="empty">No matching records.</div>';
 }
+function agencyAppliedButton(j){
+ return '<button type="button" class="btn small primary" data-agency-applied="'+esc(j.id)+'">Mark applied to agency</button>';
+}
 function drawAgencyReady(jobs){
  const panel=$('agencyReadyList');
  if(!panel)return;
@@ -2483,7 +2493,7 @@ function drawAgencyReady(jobs){
    const id=latestPackReview(j).fileIds[0];
    return '<div class="workflow-archive-card"><strong>'+esc(j.company)+'</strong><div>'+esc(j.role)+'<div class="tiny">QA passed · Agency review authorised</div></div>'+
     '<div class="actions"><button type="button" class="btn small" data-open="'+esc(j.id)+'">Review details</button>'+
-    '<button type="button" class="btn small primary" data-doc-download="'+esc(id)+'">Download CV</button></div></div>';
+    '<button type="button" class="btn small" data-doc-download="'+esc(id)+'">Download CV</button>'+agencyAppliedButton(j)+'</div></div>';
   }).join('');
 }
 function drawWorkflow(){
@@ -2518,15 +2528,60 @@ function drawWorkflow(){
  $('otherHistoryCount').textContent=count(matchingOther.length);
  $('otherHistoryRows').innerHTML=archiveRows(matchingOther,true);
 }
-async function recordWorkflowApplication(id){
- if(!cloudUser||!cloudEnabled||!await cloudSynchronize()){alert('Sync your private workspace to confirm the released pack.');return;}
- let docs;
- try{docs=await currentPackFiles(id);}catch(e){alert('Could not verify the released files. '+e.message);return;}
- const j=data.jobs.find(x=>x.id===id);
- if(!workflowReady(j)||!packFilesPresent(j,latestPackReview(j).fileIds,docs)){alert('The released pack needs verification. Reopen the vacancy.');return;}
- if(!confirm('Have you actually applied to '+j.company+'? The dashboard does not submit anything for you.'))return;
- j.status='Applied';j.isApplied=true;j.dateApplied=j.dateApplied||lifeToday();j.followUp=followUpISO(j.dateApplied,7);j.lastAction='User confirmed application submitted on '+lifeToday();j.editedAt=nextVacancyTimestamp(j);
- reconcileAppliedJobs(j);draw();closeModal();navigate('history');
+// Record a completed application without sending a CV or granting an employer release.
+const submissionPending=new Set();
+async function recordWorkflowApplication(id,route='employer'){
+ const agency=route==='agency',owner=cloudUser?.id;
+ if(!['employer','agency'].includes(route)||submissionPending.has(id))return;
+ const find=()=>data.jobs.find(x=>x.id===id);
+ const signedIn=()=>!!owner&&cloudUser?.id===owner&&cloudEnabled;
+ const ready=j=>!!j&&(agency?workflowAgencyReady(j):workflowReady(j));
+ if(!signedIn()||!ready(find())){alert('Refresh the vacancy to verify the current CV and approval.');return;}
+ const original=structuredClone(find());
+ const feedback=$('submissionFeedback');
+ if(feedback)feedback.hidden=true;
+ submissionPending.add(id);
+ try{
+  if(!await cloudSynchronize()||!signedIn()||!sameJson(original,find()))throw new Error('The vacancy changed. Sync and review the latest version.');
+  const docs=await withReleaseDeadline(currentPackFiles(id));
+  const j=find();
+  if(agency&&j)await readAgencyReview(j,docs);
+  if(!signedIn()||!sameJson(j,original)||!ready(j)||!packFilesPresent(j,latestPackReview(j).fileIds,docs))
+   throw new Error('The CV or approval could not be verified. Reopen the vacancy.');
+  const question=agency?'Have you already applied to '+j.company+' for '+j.role+'? This records an agency application only. The client is still unknown and no CV will be sent.':
+   'Have you actually applied to '+j.company+'? The dashboard does not submit anything for you.';
+  if(!confirm(question))return;
+  // Save the vacancy and its single linked history entry together. A stale tab
+  // must not overwrite a newer application, a rejection or a changed review.
+  const table=()=>cloudClient.from('ae_workspace');
+  const {data:row,error}=await withReleaseDeadline(table().select('content,updated_at').eq('user_id',owner).maybeSingle());
+  const workspace=row?.content,current=workspace?.jobs?.find(x=>x.id===id);
+  if(error||!row?.updated_at||!signedIn()||!sameJson(original,current)||!sameJson(find(),original)||!ready(find())||
+     !Array.isArray(workspace.history)||vacancyConflict(current,workspace)||requiresAdditionalApproval(current,workspace))
+   throw new Error('The vacancy or application history changed. Sync and check before recording it again.');
+  const today=lifeToday();
+  current.status='Applied';current.isApplied=true;current.dateApplied=today;
+  current.lastAction=(agency?'User confirmed application to agency on ':'User confirmed application submitted on ')+today;
+  if(agency)current.applicationScope='agency';
+  current.editedAt=nextVacancyTimestamp(current);
+  const history=reconcileAppliedJobs(current,workspace);
+  if(!history)throw new Error('This application is already in your history.');
+  workspace.updatedAt=today;
+  const updated_at=new Date(Math.max(Date.now(),Date.parse(row.updated_at)+1)).toISOString();
+  const written=await withReleaseDeadline(table().update({content:workspace,updated_at}).eq('user_id',owner).eq('updated_at',row.updated_at).select('updated_at').maybeSingle());
+  if(written.error||!written.data?.updated_at||!signedIn())throw new Error('Could not confirm the save. Sync and check application history.');
+  agencyProofs.delete(id);agencyReads.delete(id);packReceipts.delete(id);packReads.delete(id);
+  if(!await cloudSynchronize()||!signedIn()||!find()?.isApplied||
+     !data.history.some(h=>h.sourceJobId===id&&h.dateApplied===today&&(!agency||h.applicationScope==='agency')))
+   throw new Error('Application saved. Refresh the dashboard to see the updated history.');
+  if(activeEdit===id)closeModal();
+  if(activeView!=='ready')navigate('ready');
+  if(feedback){
+   feedback.textContent=j.company+' · '+(agency?'Applied to agency':'Applied')+' · Saved in application history.';
+   feedback.hidden=false;
+  }
+ }catch(e){alert(e.message||'Unable to verify the application. Check your history before retrying.')}
+ finally{submissionPending.delete(id);refreshPackViews()}
 }
 
 function draw(){reconcileApplications(data);drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
@@ -2538,6 +2593,7 @@ function navSnapshot(){
 }
 function navigate(v,restore=null){
  if(!subtitles[v])return;
+ if(v!=='ready'&&$('submissionFeedback'))$('submissionFeedback').hidden=true;
  if(!restore&&v!==activeView){pageTrail.push(navSnapshot());if(pageTrail.length>60)pageTrail.shift();}
  activeView=v;document.body.dataset.workflowView=v;document.querySelectorAll('.view').forEach(n=>n.classList.toggle('active',n.id==='view-'+v));document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===v));$('pageTitle').textContent=subtitles[v][0];$('pageSubtitle').textContent=subtitles[v][1];
  if(restore){for(const [id,val] of restore.filters){const el=$(id);if(!el)continue;if(el.type==='checkbox')el.checked=val;else el.value=val;}if(v==='opportunities')drawJobs();if(v==='shortlist')drawShort();if(v==='history')drawHistory();if(v==='followups')drawFollowUps();if(v==='interviews')drawInterviews();if(v==='documents')renderDocumentList();}
@@ -3331,6 +3387,8 @@ document.addEventListener('click',e=>{
  const copy=e.target.closest('[data-copy-outreach]');if(copy){const j=data.jobs.find(x=>x.id===activeEdit);const value=j?.outreachPlan?.[copy.dataset.copyOutreach];if(value&&confirm('Craig, approve this LinkedIn draft for copying? No message will be sent.')){if(navigator.clipboard)navigator.clipboard.writeText(value).then(()=>{copy.textContent='Copied';},()=>{alert('Copy unavailable; select the message text manually.');});else alert('Copy unavailable; select the message text manually.');}return;}
  const agency=e.target.closest('[data-agency-review]');if(agency){e.preventDefault();void recordAgencyReview(agency);return;}
  const pack=e.target.closest('[data-pack-action]');if(pack){void recordPackAction(pack);return;}
+ const sentToAgency=e.target.closest('[data-agency-applied]');
+ if(sentToAgency){e.preventDefault();void recordWorkflowApplication(sentToAgency.dataset.agencyApplied,'agency');return;}
  const a=e.target.closest('[data-workflow-applied]');if(a){void recordWorkflowApplication(a.dataset.workflowApplied);return;}
  const add=e.target.closest('[data-add-vacancy]');if(add){openJob();return;}
  const dismiss=e.target.closest('[data-dismiss-vacancy]');if(dismiss){void dismissShortlistedVacancy(dismiss.dataset.dismissVacancy,dismiss);return;}
