@@ -975,3 +975,42 @@ test('Embedded and storage-backed CV downloads use the same name and preserve th
  assert.equal(asAttachment,expected);assert.equal(saved.download,expected);
  assert.equal(f.original_name,'Old file.pdf');
 });
+
+test('A verified agency consent clears QA and goes to the separate download area, including on reload',async()=>{
+ const f=await agencyFixture(),j=()=>f.current(),{ctx,element}=f;
+ const refresh=()=>{ctx.drawWorkflow();return ['approvedStageList','agencyReadyList','readyStageList','workflowHome'].map(x=>element(x).innerHTML)};
+ assert.equal(ctx.workflowApproved(j()),true);
+ assert.equal(ctx.workflowAgencyReady(j()),false);
+ assert.match(refresh()[0],/Fixture agency/);
+ assert.equal(element('agencyReadyList').hidden,true);
+ await f.authorise();
+ for(const repeat of [false,true]){
+  if(repeat)await f.inspect();
+  const [qa,agency,ready,home]=refresh();
+  assert.equal(ctx.workflowApproved(j()),false);
+  assert.equal(ctx.workflowAgencyReady(j()),true);
+  assert.equal(ctx.workflowReady(j()),false);
+  assert.doesNotMatch(qa,/Fixture agency/);
+  assert.equal(element('agencyReadyList').hidden,false);
+  assert.match(agency,/Fixture agency/);
+  assert.match(agency,/Duplicate warning/);
+  assert.ok(agency.includes('data-doc-download="'+f.store.files[0].id+'"'));
+  assert.doesNotMatch(agency,/data-workflow-applied|Record submitted/);
+  assert.doesNotMatch(ready,/Fixture agency/);
+  assert.match(home,/1 for agency review only/);
+  assert.match(home,/data-goto="approved"[^]*?class="count">0</);
+  assert.match(home,/data-goto="ready"[^]*?class="count">0</);
+  assert.match(ctx.preparationButtonState(j()).label,/Authorised for agency review only/);
+ }
+ await ctx.recordWorkflowApplication(j().id);
+ assert.equal(f.store.consents,1);
+ assert.equal(f.store.row.content.history.length,0);
+ assert.equal(f.store.row.content.jobs[0].status,'Awaiting Alex QA');
+ assert.equal(ctx.workflowReady(j()),false);
+ f.store.loseReadback=true;await f.inspect();
+ const [qa,agency,ready]=refresh();
+ assert.match(qa,/Fixture agency/);
+ assert.equal(agency,'');
+ assert.equal(element('agencyReadyList').hidden,true);
+ assert.doesNotMatch(ready,/Fixture agency/);
+});
