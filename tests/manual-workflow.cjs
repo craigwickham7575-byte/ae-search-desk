@@ -976,13 +976,23 @@ test('Embedded and storage-backed CV downloads use the same name and preserve th
  assert.equal(f.original_name,'Old file.pdf');
 });
 
-test('A verified agency consent clears QA and goes to the separate download area, including on reload',async()=>{
+test('Verified agency reviews leave QA but stay restricted until the duplicate warning is accepted, including on reload',async()=>{
  const f=await agencyFixture(),j=()=>f.current(),{ctx,element}=f;
  const refresh=()=>{ctx.drawWorkflow();return ['approvedStageList','agencyReadyList','readyStageList','workflowHome'].map(x=>element(x).innerHTML)};
- assert.equal(ctx.workflowApproved(j()),true);
+ assert.equal(ctx.workflowApproved(j()),false);
  assert.equal(ctx.workflowAgencyReady(j()),false);
- assert.match(refresh()[0],/Fixture agency/);
- assert.equal(element('agencyReadyList').hidden,true);
+ assert.equal(ctx.workflowReady(j()),false);
+ const [pendingQA,limited,employers]=refresh();
+ assert.doesNotMatch(pendingQA,/Fixture agency/);
+ assert.doesNotMatch(employers,/Fixture agency/);
+ assert.match(limited,/Fixture agency/);
+ assert.match(limited,/Duplicate warning/);
+ assert.match(limited,/data-agency-review=/);
+ assert.doesNotMatch(limited,/data-agency-applied|data-doc-download|data-workflow-applied/);
+ assert.equal(element('agencyReadyList').hidden,false);
+ await ctx.recordWorkflowApplication(j().id,'agency');
+ assert.equal(f.store.row.content.history.length,0);
+ assert.equal(f.store.consents,0);
  await f.authorise();
  for(const repeat of [false,true]){
   if(repeat)await f.inspect();
@@ -1098,4 +1108,68 @@ test('A simultaneous update blocks a stale submission and preserves the competin
  assert.equal(f.store.row.content.history.length,0);
  assert.equal(f.store.row.content.jobs[0].status,'Withdrawn');
  assert.equal(f.element('submissionFeedback').hidden,true);
+});
+
+async function reviewedQueueFixture(){
+ const f=await packFixture(),ref='Verified QA reference';
+ f.select('cv.pdf');f.select('letter.pdf');
+ f.element('pack-review-note').value='Review reference: '+ref;
+ await f.action('handoff');
+ const j=f.store.row.content.jobs[0],h=structuredClone(j.packReviewLog.at(-1));
+ f.store.recordAssessment(j.id,ref);
+ const recordedAt='2030-01-01T12:01:00.000Z';
+ j.preparationDeliveredAt=j.editedAt=recordedAt;
+ j.status='Ready for Application';
+ const decision={...h,decision:'pass',reviewNote:ref,recordedAt,
+   termsKey:f.ctx.packTermsKey(j),passedChecks:structuredClone(f.ctx.requiredPackChecks(j))};
+ j.packReviewLog.push(decision);
+ const proof={approved:true,owner_id:'fixture-owner',job_id:j.id,approval:j.preparationRequestedAt,
+    revision:h.tailoringRef,manifest:'b'.repeat(64),review_reference:ref,release_by:null,
+    release_basis:'independent_qa',decision,handoff:h};
+ f.store.rpc=async(name,p)=>{
+  assert.equal(name,'ae_confirm_pack');
+  assert.equal(p.p_job,j.id);
+  return {data:structuredClone(proof)};
+ };
+ const ui=dashboard([],f.store);
+ await ui.ctx.cloudSynchronize();
+ await ui.ctx.currentPackFiles(j.id);
+ return {...ui,store:f.store,job:()=>ui.run('data.jobs[0]'),proof};
+}
+
+test('Verified G5.1 QA moves direct applications without an owner release or an application',async()=>{
+ const {ctx,store,job,proof,element,confirmations}=await reviewedQueueFixture();
+ assert.equal(ctx.workflowReady(job()),true);
+ assert.equal(ctx.workflowApproved(job()),false);
+ assert.equal(ctx.matchesReleaseProof(proof,'fixture-owner',job(),proof.handoff,proof.decision),false);
+ assert.equal(confirmations.length,0);
+ assert.equal(store.row.content.history.length,0);
+ ctx.drawWorkflow();
+ assert.doesNotMatch(element('approvedStageList').innerHTML,/Synthetic pack employer/);
+ assert.match(element('readyStageList').innerHTML,/Synthetic pack employer/);
+ assert.match(element('readyStageList').innerHTML,/data-workflow-applied/);
+ const detail=ctx.packStageControls(job(),store.files);
+ assert.match(detail,/Alex QA passed/);
+ assert.doesNotMatch(detail,/Release confirmed by Craig|Confirm release as Craig/);
+});
+
+test('Independent QA requires an exact private receipt and file readback on every refresh',async()=>{
+ const {ctx,proof,job,store}=await reviewedQueueFixture();
+ const check=()=>ctx.checkReleasedBytes(job(),store.files);
+ for(const [key,bad] of [['release_basis','unknown'],['release_by','fixture-owner'],['job_id','wrong'],
+  ['owner_id','wrong'],['review_reference','wrong'],['manifest','missing'],['approval','different'],['decision',{}],['handoff',{}]]){
+   const good=proof[key];proof[key]=bad;
+   assert.equal(await check(),false,key);
+   assert.equal(ctx.workflowReady(job()),false,key);
+   proof[key]=good;
+ }
+ assert.equal(await check(),true);
+ job().initialVerification.recruitmentRoute='Agency';
+ assert.equal(await check(),false);
+ job().initialVerification.recruitmentRoute='Direct employer';
+ assert.equal(await check(),true);
+ store.bytes.set(store.files[0].id,Buffer.from('wrong bytes'));
+ assert.equal(await check(),false);
+ assert.equal(ctx.workflowReady(job()),false);
+ assert.equal(store.row.content.history.length,0);
 });
