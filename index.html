@@ -131,7 +131,7 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 
 
  <section class="view" id="view-approved"><div class="flow-page-head"><div><h2>Preparation &amp; Alex QA</h2><p>Record Sophie’s handoff. Craig confirms release after Alex’s independent assessment.</p></div></div><div class="panel" id="approvedStageList"></div></section>
- <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Open the released pack, then record submission once you have applied.</p></div></div><div class="panel" id="readyStageList"></div></section>
+ <section class="view" id="view-ready"><div class="flow-page-head"><div><h2>Ready to apply</h2><p>Record a submission only after you apply to a confirmed employer.</p></div></div><section id="agencyReadyList" class="panel" aria-label="Agency review only" style="margin-bottom:20px" hidden></section><div class="panel" id="readyStageList"></div></section>
  <section class="view" id="view-archive"><div class="flow-page-head"><div><h2>Closed &amp; archived applications</h2><p>Review past outcomes, correspondence and application files.</p></div><input id="archiveSearch" type="search" aria-label="Search archived records" placeholder="Search archive" style="padding:9px;border:1px solid var(--hair);border-radius:9px"/></div><div class="sectionhead"><h3>Application outcomes and archived history</h3><div class="actions"><select id="archiveHistoryFilter" class="sortselect" aria-label="Filter closed applications by outcome"><option value="any">All outcomes</option><option value="rejected">Rejected</option><option value="withdrawn">Withdrawn</option><option value="archived">Archived</option><option value="otherClosed">Other closed outcomes</option></select><span class="pill" id="archivedHistoryCount"></span></div></div><div class="panel" id="archivedHistoryRows"></div><div class="sectionhead" style="margin-top:20px"><h3>Vacancies and exclusions</h3><span class="pill" id="archivedJobCount"></span></div><div class="panel" id="archivedJobRows"></div><div id="otherHistoryGroup"><div class="sectionhead" style="margin-top:20px"><h3>Other history</h3><span class="pill" id="otherHistoryCount"></span></div><p class="tiny">Records awaiting confirmation of submission or recruitment progress.</p><div class="panel" id="otherHistoryRows"></div></div></section>
  <section class="view" id="view-followups">
   <div class="sectionhead"><div><h2>Follow-up centre</h2><p>Review drafts, record messages you sent and close reminders. Completed actions stay in Application History.</p></div><button type="button" class="btn" data-goto="history">Application history →</button></div>
@@ -1412,6 +1412,7 @@ function recruitmentRouteLabel(record){
 function applicationLinkLabel(j){
  const link=safeJobUrl(j?.url);
  if(!link)return 'Application link not recorded';
+ if(workflowAgencyReady(j))return 'View agency advert';
  const host=link.match(/^https?:\/\/([^/]+)/i)?.[1]||'';
  if(/(^|\.)linkedin\.com$/i.test(host))return /\/jobs\/search(?:\/|\?|$)/i.test(link)?'Search on LinkedIn':'Apply via LinkedIn';
  if(/^(Direct employer|Direct application)/i.test(String(j.applicationRoute||'')))return 'Direct application';
@@ -1632,7 +1633,6 @@ async function loadDocuments(){
   forgetReleases();
   await Promise.all(data.jobs.filter(agencyCandidate).map(j=>readAgencyReview(j,files)));
   if(cloudUser?.id!==owner)return;
-  if(agencyProofs.size)refreshPackViews();
   for(const job of data.jobs.filter(j=>j.status==='Ready for Application'&&activeVacancy(j)))await checkReleasedBytes(job,files);
   if(cloudUser?.id!==owner)return;
   documentStatus('Private document library ready. Earlier versions stay in private review history.');
@@ -1985,7 +1985,7 @@ const agencyProofs=new Map(),agencyPending=new Set(),agencyReads=new Map();
 function agencyCandidate(j){
  const h=latestPackReview(j);
  return !!(j&&cloudEnabled&&cloudUser?.id&&releaseSyncOwner===cloudUser.id&&j.status==='Awaiting Alex QA'&&
-  j.recruitmentRoute==='Agency'&&unconfirmedRecruiterClient(j)&&workflowApproved(j)&&
+  j.recruitmentRoute==='Agency'&&unconfirmedRecruiterClient(j)&&workflowReviewable(j)&&
   h?.decision==='prepared'&&h.policy===packPolicy&&handoffReference(h)&&catalogueMatchesReview(j,h)&&
   Object.keys(h.files).length===1&&h.files['cv.pdf']&&releaseBlockers(j).length===1);
 }
@@ -2166,8 +2166,16 @@ function workflowReady(j){
  return !!(review?.decision==='pass'&&reviewMatchesHandoff(j,review)&&review.reviewNote?.trim?.()&&review.termsKey===packTermsKey(j)&&catalogueMatchesReview(j,review)&&
   sameJson(review.passedChecks,requiredPackChecks(j))&&packReceipts.get(j.id)===receiptKey(j,review)&&!releaseBlockers(j).length);
 }
-function workflowApproved(j){
+function workflowReviewable(j){
  return activeVacancy(j)&&!requiresAdditionalApproval(j)&&(preparationStatuses.includes(j.status)||reviewStatuses.includes(j.status)&&!workflowReady(j));
+}
+// Only an authenticated, revalidated agency receipt moves a CV out of QA.
+// Employer release and submission continue to require workflowReady.
+function workflowAgencyReady(j){
+ return !!agencyState(j)?.when;
+}
+function workflowApproved(j){
+ return workflowReviewable(j)&&!workflowAgencyReady(j);
 }
 // A reference is a lookup hint only. The authenticated server validates
 // the reviewed handoff, exact hashes and owner decision on every release.
@@ -2175,7 +2183,7 @@ function handoffReference(event){
  return event?.decision==='prepared'&&typeof event.reviewNote==='string'?(/^Review reference: ([^\r\n]+)$/.exec(event.reviewNote)?.[1].trim()||''):'';
 }
 function packStageControls(j,docs){
- if(!workflowApproved(j)&&!workflowReady(j))return '';
+ if(!workflowReviewable(j)&&!workflowReady(j))return '';
  const latest=latestPackReview(j);
  const complete=latest?.requestKey===packRequestKey(j)&&catalogueMatchesReview(j,latest);
  if(workflowReady(j))return '<p><b>Release confirmed by Craig</b> · Alex review reference · '+esc(latest.reviewNote)+'</p>';
@@ -2214,7 +2222,7 @@ async function currentPackFiles(id){
 async function recordPackAction(button){
  const action=button.dataset.packAction,id=button.dataset.packJob;
  const j=data.jobs.find(x=>x.id===id);
- if(!j||!['handoff','release','return'].includes(action)||!workflowApproved(j)||!cloudUser||!cloudEnabled)return;
+ if(!j||!['handoff','release','return'].includes(action)||!workflowReviewable(j)||!cloudUser||!cloudEnabled)return;
  const prior=latestPackReview(j),requestKey=packRequestKey(j),actionOwner=cloudUser.id;
  const stageKey=job=>JSON.stringify([job.status,latestPackReview(job)?.recordedAt,packRequestKey(job),packTermsKey(job)]);
  const stageToken=stageKey(j);
@@ -2233,7 +2241,7 @@ async function recordPackAction(button){
  try{
   if(!await withReleaseDeadline(cloudSynchronize()))throw new Error('Private sync is unavailable. Try again after it finishes.');
   const docs=await withReleaseDeadline(currentPackFiles(id)),current=data.jobs.find(x=>x.id===id),last=latestPackReview(current);
-  if(!current||!workflowApproved(current)||stageToken!==stageKey(current))throw new Error('The vacancy or pack changed. Reopen it to review the latest version.');
+  if(!current||!workflowReviewable(current)||stageToken!==stageKey(current))throw new Error('The vacancy or pack changed. Reopen it to review the latest version.');
   if(!packFilesPresent(current,fileIds,docs))throw new Error('Select the CV PDF and any employer-required files listed for this vacancy.');
   const isUnderReview=reviewStatuses.includes(current.status)&&last?.requestKey===requestKey&&catalogueMatchesReview(current,last);
   if((action==='handoff')===isUnderReview)throw new Error('This pack is at a different stage. Reopen the vacancy.');
@@ -2464,9 +2472,25 @@ function archiveRows(records,history){
   return '<div class="workflow-archive-card"><div><strong>'+esc(x.company)+'</strong><div>'+pill(label,outcome.toLowerCase()==='rejected'?'bad':'')+cancelled+'</div></div><div><strong>'+esc(x.role||'Role not recorded')+'</strong><div class="tiny">'+detail+'</div></div><div class="actions"><button class="btn small" data-'+(history?'open-docs-history':'open-docs')+'="'+esc(x.id)+'">Files</button>'+(history?'<button class="btn small" data-history="'+esc(x.id)+'">Details</button>':'')+vacancyDetails+reopen+'</div></div>';
  }).join(''):'<div class="empty">No matching records.</div>';
 }
+function drawAgencyReady(jobs){
+ const panel=$('agencyReadyList');
+ if(!panel)return;
+ panel.hidden=!jobs.length;
+ if(!jobs.length){panel.innerHTML='';return}
+ panel.innerHTML='<div class="panelpad"><h3 style="margin:0 0 6px">Agency review only · '+jobs.length+'</h3>'+
+  '<p style="margin:0" class="tiny"><strong>Duplicate warning</strong> · The client is undisclosed. Check your application history before allowing a recruiter to forward your CV.</p></div>'+
+  sorted(jobs,'company').map(j=>{
+   const id=latestPackReview(j).fileIds[0];
+   return '<div class="workflow-archive-card"><strong>'+esc(j.company)+'</strong><div>'+esc(j.role)+'<div class="tiny">QA passed · Agency review authorised</div></div>'+
+    '<div class="actions"><button type="button" class="btn small" data-open="'+esc(j.id)+'">Review details</button>'+
+    '<button type="button" class="btn small primary" data-doc-download="'+esc(id)+'">Download CV</button></div></div>';
+  }).join('');
+}
 function drawWorkflow(){
  const top=automaticShortlist();
  const approved=data.jobs.filter(workflowApproved),ready=data.jobs.filter(workflowReady);
+ const agencyReady=data.jobs.filter(workflowAgencyReady);
+ drawAgencyReady(agencyReady);
  const held=data.jobs.filter(j=>activeVacancy(j)&&[...preparationStatuses,...reviewStatuses].includes(j.status)&&requiresAdditionalApproval(j));
  const live=data.history.filter(inApplicationHistory);
  const archivedHistory=data.history.filter(h=>historyGroup(h)==='closed');
@@ -2476,11 +2500,11 @@ function drawWorkflow(){
  const archivedJobs=data.jobs.filter(j=>!resumedJobs.has(j.id)&&(j.archived||(!recordedOutcomes.has(j.id)&&
   (isRejectedApplication(j)||['Withdrawn','No-go'].includes(j.status)||vacancyUnavailable(j)))));
  const blocks=[['opportunities','All Outstanding',data.jobs.filter(visible).length],['shortlist','Shortlist',top.length],['approved','Preparation & Alex QA',approved.length],['ready','Ready to apply',ready.length],['history','Active applications',live.length],['followups','Follow-ups',followUpItems().length],['archive','Closed & archived',archivedJobs.length+archivedHistory.length],['settings','Settings & Backup',null]];
- $('workflowHome').innerHTML=blocks.map((b,i)=>'<button class="workflow-tile" data-goto="'+b[0]+'"><span class="num">'+String(i+1).padStart(2,'0')+' / 08</span><span class="label">'+esc(b[1])+'</span><span class="bottom"><span class="count">'+(b[2]===null?'⚙':b[2])+'</span><span class="arr">↗</span></span></button>').join('');
+ $('workflowHome').innerHTML=blocks.map((b,i)=>'<button class="workflow-tile" data-goto="'+b[0]+'"><span class="num">'+String(i+1).padStart(2,'0')+' / 08</span><span class="label">'+esc(b[1])+'</span>'+(b[0]==='ready'&&agencyReady.length?'<span class="tiny">+ '+agencyReady.length+' for agency review only</span>':'')+'<span class="bottom"><span class="count">'+(b[2]===null?'⚙':b[2])+'</span><span class="arr">↗</span></span></button>').join('');
  const needsHandoff=j=>preparationStatuses.includes(j.status)||!catalogueMatchesReview(j,latestPackReview(j));
  const stageRows=(title,rows)=>rows.length?'<h3>'+title+'</h3>'+sorted(rows).map((j,i)=>card(j,i)).join(''):'';
- $('approvedStageList').innerHTML=(approved.length?stageRows('Sophie’s preparation',approved.filter(needsHandoff))+stageRows('Agency review only',approved.filter(j=>agencyState(j)))+stageRows('Alex quality assurance',approved.filter(j=>!needsHandoff(j)&&!agencyState(j))):'<div class="empty">No packs awaiting preparation or QA.</div>')+(held.length?'<h3>Additional applications awaiting your approval</h3>'+sorted(held).map((j,i)=>card(j,i)).join(''):'');
- $('readyStageList').innerHTML=ready.length?sorted(ready).map((j,i)=>card(j,i)+'<div class="actions" style="padding:0 18px 16px"><button class="btn small" data-open-docs="'+esc(j.id)+'">Open application pack</button><button class="btn small primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>').join(''):'<div class="empty">No prepared applications waiting to be submitted.</div>';
+ $('approvedStageList').innerHTML=(approved.length?stageRows('Sophie’s preparation',approved.filter(needsHandoff))+stageRows('Awaiting your agency review decision',approved.filter(j=>agencyState(j)))+stageRows('Alex quality assurance',approved.filter(j=>!needsHandoff(j)&&!agencyState(j))):'<div class="empty">No packs awaiting preparation or QA.</div>')+(held.length?'<h3>Additional applications awaiting your approval</h3>'+sorted(held).map((j,i)=>card(j,i)).join(''):'');
+ $('readyStageList').innerHTML=ready.length?(agencyReady.length?'<h3 class="panelpad" style="margin:0">Ready for employer applications · '+ready.length+'</h3>':'')+sorted(ready).map((j,i)=>card(j,i)+'<div class="actions" style="padding:0 18px 16px"><button class="btn small" data-open-docs="'+esc(j.id)+'">Open application pack</button><button class="btn small primary" data-workflow-applied="'+esc(j.id)+'">Record submitted</button></div>').join(''):'<div class="empty">No prepared applications waiting to be submitted.</div>';
  const query=$('archiveSearch').value.trim().toLowerCase(),filter=$('archiveHistoryFilter').value;
  const matchingJobs=archivedJobs.filter(j=>matchesArchiveSearch(j,false,query));
  const matchingHistory=archivedHistory.filter(h=>matchesArchiveSearch(h,true,query)&&matchesClosedOutcome(h,filter));
@@ -2506,7 +2530,7 @@ async function recordWorkflowApplication(id){
 }
 
 function draw(){reconcileApplications(data);drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
-const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Open the released pack and record your submission after applying.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Application reminders, interview decisions and thank-yous.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
+const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Released applications and CVs authorised for agency review.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Application reminders, interview decisions and thank-yous.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
 const pageTrail=[];
 function navSnapshot(){
  const ids=['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter','historySearch','archiveSearch','archiveHistoryFilter','followFilter','followSearch','interviewFilter','interviewSearch','docFilter','docTarget'];
@@ -2530,7 +2554,7 @@ function managedPreparationStatus(status){
 function preparationButtonState(j){
  if(!j||processedVacancy(j))return {label:'Preparation unavailable',disabled:true};
  const awaitingAdditional=requiresAdditionalApproval(j)&&['Approved for preparation','Approved for Application'].includes(j.status);
- if(managedPreparationStatus(j.status)&&!awaitingAdditional)return {label:j.status,disabled:true};
+ if(managedPreparationStatus(j.status)&&!awaitingAdditional)return {label:displayPackStatus(j),disabled:true};
  const reasons=preparationBlockers(j);
  if(reasons.length)return {label:'Preparation unavailable',disabled:true};
  if(!awaitingAdditional&&!['New','Reviewing','Shortlisted','Needs verification'].includes(j.status))return {label:'Outside active review',disabled:true};
@@ -2683,6 +2707,14 @@ async function syncPreparationApproval(id,requestedAt,owner){
 function renderJobPack(){
  const el=$('jobApplicationPack');if(!el||modalType!=='job')return;
  const j=data.jobs.find(x=>x.id===activeEdit);if(!j)return;
+ if(j.status==='Awaiting Alex QA'){
+  const label=displayPackStatus(j),status=$('f-status'),stage=$('jobStageLabel'),prep=$('sendPreparation');
+  if(stage)stage.innerHTML=pill(label,'good');
+  if(prep?.disabled)prep.textContent=label;
+  // Display the confirmed stage without editing the original, receipt-bound status.
+  const opt=Array.from(status?.options||[]).find(o=>o.value===j.status);
+  if(opt){opt.value=j.status;opt.textContent=label}
+ }
  const docs=applicationFiles([j],documentRecords.filter(d=>d.job_id==='job:'+j.id)).sort((a,b)=>String(a.doc_type).localeCompare(String(b.doc_type))||String(a.original_name).localeCompare(String(b.original_name)));
  const p=j.outreachPlan||{};
  const latest=latestPackReview(j);
@@ -2847,7 +2879,7 @@ function saveVacancyEdit(event,opened,defaults){
  if(rejected&&cloudEnabled)void cloudSynchronize();
 }
 
-function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Unknown',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Unknown',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url),state=j?preparationButtonState(j):null;let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px">${pill(displayPackStatus(v),v.status==='Needs verification'?'warning':'good')}${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div>${processedVacancy(v)?'<div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>'+careerList(careerVacancyChecks(v),'No outstanding checks recorded.')+'</div>':''}<div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Material adverse changes and duplicate applications prevent release.</div>${alternativeRoleNote(j,true)}${!managedPreparationStatus(j.status)&&preparationBlockers(j).length?'<div class="bulletbox warn"><h3>Before preparation</h3>'+careerList(preparationBlockers(j),'')+'</div>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${state.disabled?'disabled':''}>${esc(state.label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><div id="drawerPreparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div><p class="tiny">Authorisation records Craig’s commercial approval and sends the vacancy to Sophie. Alex reviews the documents before Craig confirms release.</p><div class="divider"></div>`}
+function openJob(id){modalType='job';const j=id?data.jobs.find(x=>x.id===id):null;activeEdit=id;$('drawerEyebrow').textContent=j?'OPPORTUNITY ANALYSIS':'NEW VACANCY';$('drawerTitle').textContent=j?j.role:'Add a vacancy';$('drawerSub').textContent=j?j.company+' · '+j.location:'Complete what is known. Leave unverified information blank.';const v=j||{company:'',role:'',location:'',pattern:'Unknown',patternDetail:'',industry:'',salaryMin:null,salaryMax:null,salaryText:'',salaryVerified:false,employment:'Unknown',datePosted:'',dateChecked:TODAY,url:'',source:'',sourceQuality:'',fitScore:70,strengths:[],gaps:[],status:'New',contact:'',followUp:'',notes:'',isApplied:false,isRejected:false,reviewFlag:'',shortlisted:false,lastAction:''};const listing=safeJobUrl(v.url),state=j?preparationButtonState(j):null;let intro='';if(j){intro=`<div class="actions" style="margin-bottom:12px"><span id="jobStageLabel">${pill(displayPackStatus(v),v.status==='Needs verification'?'warning':'good')}</span>${pill(fitlabel(v.fitScore))}${pill(v.pattern)}${recruitmentRouteLabel(v)}${listing?pill(applicationLinkLabel(v),'blue'):''}</div><div class="twoblock"><div class="bulletbox good"><h3>Evidence of fit</h3><ul>${(v.strengths||[]).map(x=>`<li>${esc(x)}</li>`).join('')}</ul></div><div class="bulletbox warn"><h3>Significant experience gaps</h3>${careerList(careerExperienceGaps(v),'No confirmed experience gaps recorded.')}</div></div>${processedVacancy(v)?'<div class="bulletbox" style="margin:12px 0"><h3>Vacancy checks</h3>'+careerList(careerVacancyChecks(v),'No outstanding checks recorded.')+'</div>':''}<div class="audit"><b>Source:</b> ${esc(v.source||'Not stated')}. ${esc(v.sourceQuality||'')}<br><b>Last checked:</b> ${dateFmt(v.dateChecked)}. Material adverse changes and duplicate applications prevent release.</div>${alternativeRoleNote(j,true)}${!managedPreparationStatus(j.status)&&preparationBlockers(j).length?'<div class="bulletbox warn"><h3>Before preparation</h3>'+careerList(preparationBlockers(j),'')+'</div>':''}<div class="actions" style="margin:13px 0 19px">${listing?`<a class="btn" href="${esc(listing)}" target="_blank" rel="noopener noreferrer">${esc(applicationLinkLabel(v))} ↗</a>`:'<span class="tiny">No valid job advert link recorded</span>'}${careersFallback(j)}<button type="button" class="btn primary" id="sendPreparation" ${state.disabled?'disabled':''}>${esc(state.label)}</button>${workflowApproved(j)&&j.status==='Approved for preparation'?'<button type="button" class="btn" id="copyPreparationBrief">Check and copy preparation brief</button>':''}</div><div id="drawerPreparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div><p class="tiny">Authorisation records Craig’s commercial approval and sends the vacancy to Sophie. Alex reviews the documents before Craig confirms release.</p><div class="divider"></div>`}
 let form=`<form id="editForm"><div class="formgrid">${field('Company','company',v.company,'text',false,'required')}${field('Role title','role',v.role,'text',false,'required')}${field('Location','location',v.location)}${choose('Working pattern','pattern',v.pattern,['Remote','Hybrid','Office','Unknown'])}${field('Working pattern details','patternDetail',v.patternDetail,'text',true)}${field('Industry','industry',v.industry)}${choose('Employment type','employment',v.employment,['Permanent','Permanent full-time','Full-time; permanent to confirm','Contract','Unknown',v.employment].filter((x,i,a)=>a.indexOf(x)===i))}${field('Base salary minimum (£)','salaryMin',v.salaryMin??'','number',false,'min="0"')}${field('Base salary maximum (£)','salaryMax',v.salaryMax??'','number',false,'min="0"')}${field('Salary display text / OTE separately','salaryText',v.salaryText,'text',true)}<div class="field wide"><label class="toggle"><input type="checkbox" name="salaryVerified" ${v.salaryVerified?'checked':''}> Guaranteed base verified (not OTE)</label></div>${field('Date posted','datePosted',v.datePosted,'date')}${field('Date last checked','dateChecked',v.dateChecked,'date')}${field('Application / job link','url',v.url,'url',true)}${field('Source name','source',v.source)}${field('Source quality / discrepancies','sourceQuality',v.sourceQuality)}${field('Indicative fit score (0–100)','fitScore',v.fitScore,'number',false,'min="0" max="100"')}${choose('Hiring organisation type','recruitmentRoute',v.recruitmentRoute||v.initialVerification?.recruitmentRoute||recruitmentRoute(v),['Unconfirmed','Direct employer','Agency'])}${choose('Application status','status',v.status,vacancyStatusOptions(v))}${area('Key strengths (one per line)','strengths',(v.strengths||[]).join('\n'))}${area('Significant experience gaps (one per line)','gaps',careerExperienceGaps(v).join('\n'))}${area('Additional vacancy checks (one per line)','vacancyChecks','')}${field('Contact person','contact',v.contact)}${field('Hiring team (where confirmed)','hiringTeam',v.hiringTeam)}${field('Follow-up date','followUp',v.followUp,'date',false,v.dateApplied||v.isApplied?'readonly':'')}${field('Verification flag','reviewFlag',v.reviewFlag,'text',true)}${area('Notes and next actions','notes',v.notes)}<div class="field wide"><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isApplied" ${v.isApplied?'checked':''} ${managedPreparationStatus(v.status)?'disabled':''}> I have already applied to this specific role</label><label class="toggle" style="margin-top:10px"><input type="checkbox" name="isRejected" ${v.isRejected?'checked':''}> I was rejected for this role</label></div></div>${!processedVacancy(v)?wordRouteFields(v):''}${vacancyResearchFields(v)}<div class="modalbar"><button type="button" class="btn" id="cancelEdit">Cancel</button>${j?'<button type="button" class="btn danger" id="deleteJob">Delete</button>':''}<button type="submit" class="btn primary">Save vacancy</button></div></form>`;$('drawerBody').innerHTML=(j?'<div id="jobApplicationPack"></div>':'')+intro+form;if(j){renderJobPack();if(j.archived||isRejectedApplication(j))$('deleteJob').disabled=true;
  if(isRejectedApplication(j)){
   const fields=$('editForm').elements;
