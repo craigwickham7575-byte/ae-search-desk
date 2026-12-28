@@ -938,3 +938,40 @@ test('A failed agency readback never displays a saved decision or an application
  assert.equal(f.ctx.workflowReady(f.current()),false);
  assert.equal(f.current().status,'Awaiting Alex QA');
 });
+
+test('CV filenames keep company branding and remove internal notes without changing the reviewed file',()=>{
+ const {ctx,run}=dashboard([],privateStore());
+ const f={id:'current',job_id:'job:one',doc_type:'CV',company:'Example.io (client undisclosed)',original_name:'Fixture - G5.1 CV.pdf'};
+ const initial=structuredClone(f);
+ run("data.jobs=[{id:'one',packReviewLog:[{decision:'pass',fileIds:['current']}]}]");
+ assert.equal(ctx.documentFilename(f),'Craig Wickham - Example.io.pdf');
+ assert.equal(ctx.cvPdfName('  A&B: North / West  '),'Craig Wickham - A&B North West.pdf');
+ assert.equal(ctx.cvPdfName('  Company (UK)  '),'Craig Wickham - Company (UK).pdf');
+ assert.equal(ctx.cvPdfName('ALPHA Ltd.'),'Craig Wickham - ALPHA Ltd.pdf');
+ assert.equal(ctx.cvPdfName(''), '');
+ for(const change of [{id:'old'},{doc_type:'Cover letter'},{original_name:'Interview.docx'},{job_id:'history:one'},{company:''}]){
+  const other={...f,...change};assert.equal(ctx.documentFilename(other),other.original_name);
+ }
+ assert.deepEqual(f,initial);
+});
+
+test('Embedded and storage-backed CV downloads use the same name and preserve the PDF bytes',async()=>{
+ const store=privateStore(),{ctx,run}=dashboard([],store);
+ const f={id:'doc',job_id:'job:one',company:'Example Partners (client undisclosed)',doc_type:'CV',original_name:'Old file.pdf',file_size:14000,mime_type:'application/pdf',storage_path:'private/doc.pdf'};
+ const bytes=Buffer.from('%PDF-1.7\nexample\n%%EOF\n'),expected='Craig Wickham - Example Partners.pdf';
+ let saved,asAttachment;
+ ctx.file=f;run('documentRecords=[file]');
+ ctx.document.body={appendChild(){}};
+ ctx.document.createElement=()=>({click(){saved=this},remove(){}});
+ store.from=()=>({select(){return this},eq(){return this},async maybeSingle(){return {data:{content_base64:bytes.toString('base64')}}}});
+ await ctx.downloadDocument(f.id);
+ assert.equal(saved.download,expected);
+ assert.deepEqual(Buffer.from(await require('node:buffer').resolveObjectURL(saved.href).arrayBuffer()),bytes);
+ URL.revokeObjectURL(saved.href);
+ saved=null;
+ store.from=()=>({select(){return this},eq(){return this},async maybeSingle(){return {data:null}}});
+ store.storage={from:()=>({async createSignedUrl(path,ttl,options){asAttachment=options.download;return {data:{signedUrl:'https://example.invalid/test'}}}})};
+ await ctx.downloadDocument(f.id);
+ assert.equal(asAttachment,expected);assert.equal(saved.download,expected);
+ assert.equal(f.original_name,'Old file.pdf');
+});
