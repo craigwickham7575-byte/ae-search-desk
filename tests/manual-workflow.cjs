@@ -1014,3 +1014,88 @@ test('A verified agency consent clears QA and goes to the separate download area
  assert.equal(element('agencyReadyList').hidden,true);
  assert.doesNotMatch(ready,/Fixture agency/);
 });
+
+for(const route of ['agency','employer']){
+ test('Record '+route+' application once, stay on Ready and restore history on reload',async()=>{
+  const agency=route==='agency';
+  const f=agency?await agencyFixture():await assessedFixture();
+  if(agency)await f.authorise();else await f.action('release');
+  const {ctx,store,run,element}=f,id=f.current().id;
+  run("activeView='ready';activeEdit=data.jobs[0].id;modalType='job';navigate=()=>{throw Error('Unexpected navigation')};drawWorkflow();renderJobPack()");
+  const button=agency?'data-agency-applied':'data-workflow-applied';
+  assert.ok(element(agency?'agencyReadyList':'readyStageList').innerHTML.includes(button));
+  assert.ok(element('jobApplicationPack').innerHTML.includes(button));
+  const handoff=structuredClone(f.current().packReviewLog);
+  const original=structuredClone(store.row.content);
+  const yes=ctx.confirm;
+  ctx.confirm=()=>false;await ctx.recordWorkflowApplication(id,route);
+  assert.deepEqual(store.row.content,original);
+  ctx.confirm=yes;
+  const confirmations=f.confirmations.length;
+  await Promise.all([ctx.recordWorkflowApplication(id,route),ctx.recordWorkflowApplication(id,route)]);
+  assert.deepEqual(f.alerts,[]);
+  assert.equal(f.confirmations.length,confirmations+1);
+  assert.equal(run('activeView'),'ready');
+  assert.equal(run('pageTrail.length'),0);
+  assert.equal(element('submissionFeedback').hidden,false);
+  assert.match(element('submissionFeedback').textContent,/Saved in application history/);
+  assert.equal(store.row.content.history.length,1);
+  const [h]=store.row.content.history,j=f.current();
+  assert.equal(h.status,'Applied');
+  assert.equal(h.sourceJobId,id);
+  assert.equal(j.isApplied,true);
+  assert.equal(j.status,'Applied');
+  assert.equal(h.dateApplied,'2030-01-01');
+  assert.equal(h.followUp,'2030-01-08');
+  assert.equal(h.reminders.length,1);
+  assert.deepEqual(structuredClone(j.packReviewLog),handoff);
+  if(agency){
+   assert.match(f.confirmations.at(-1),/agency application only/);
+   assert.equal(h.recruitmentRoute,'Agency');
+   assert.equal(h.applicationScope,'agency');
+   assert.equal(j.applicationScope,'agency');
+   assert.equal(j.hiringEmployer,undefined);
+   assert.equal(j.packReviewLog.at(-1).decision,'prepared');
+   assert.equal(store.consents,1);
+   ctx.drawHistory();assert.match(element('historyRows').innerHTML,/Applied to agency/);
+  }else assert.equal(j.applicationScope,undefined);
+  ctx.drawWorkflow();
+  assert.doesNotMatch(element('agencyReadyList').innerHTML,/data-agency-applied/);
+  assert.doesNotMatch(element('readyStageList').innerHTML,/data-workflow-applied/);
+  const reloaded=dashboard([],store);assert.equal(await reloaded.ctx.cloudSynchronize(),true);
+  assert.equal(reloaded.run('data.history.filter(inApplicationHistory).length'),1);
+  assert.equal(reloaded.run('data.jobs.filter(workflowApproved).length'),0);
+  assert.equal(reloaded.run('data.jobs.filter(workflowAgencyReady).length'),0);
+  await reloaded.ctx.recordWorkflowApplication(id,route);
+  assert.equal(store.row.content.history.length,1);
+ });
+}
+test('Agency recording rechecks the authorised PDF and refuses expired, missing or changed evidence',async()=>{
+ const f=await agencyFixture(),id=f.current().id;
+ f.run("activeView='ready'");
+ await f.ctx.recordWorkflowApplication(id,'agency');
+ assert.equal(f.store.row.content.history.length,0);
+ await f.authorise();
+ f.store.loseReadback=true;
+ await f.ctx.recordWorkflowApplication(id,'agency');
+ assert.equal(f.store.row.content.history.length,0);
+ f.store.loseReadback=false;
+ await f.inspect();
+ f.store.bytes.get(f.store.files[0].id)[1]^=1;
+ await f.ctx.recordWorkflowApplication(id,'agency');
+ assert.equal(f.store.row.content.history.length,0);
+ assert.equal(f.store.row.content.jobs[0].status,'Awaiting Alex QA');
+});
+test('A simultaneous update blocks a stale submission and preserves the competing edit',async()=>{
+ const f=await agencyFixture();await f.authorise();
+ f.run("activeView='ready'");
+ f.ctx.confirm=()=>{
+  f.store.row.content.jobs[0].status='Withdrawn';
+  f.store.row.updated_at='2030-01-02T00:00:00Z';
+  return true;
+ };
+ await f.ctx.recordWorkflowApplication(f.current().id,'agency');
+ assert.equal(f.store.row.content.history.length,0);
+ assert.equal(f.store.row.content.jobs[0].status,'Withdrawn');
+ assert.equal(f.element('submissionFeedback').hidden,true);
+});
