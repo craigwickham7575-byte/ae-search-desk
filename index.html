@@ -86,7 +86,7 @@
 .workflow-tile{border:1px solid #dce6ed;border-radius:18px;background:#fff;min-height:177px;padding:22px;display:flex;flex-direction:column;gap:15px;text-align:left;color:var(--ink);box-shadow:var(--shadow);transition:.15s}
 .workflow-tile:hover{border-color:#97b9cb;transform:translateY(-2px)}.workflow-tile .num{font-size:11px;color:var(--muted);letter-spacing:.13em;font-weight:700}.workflow-tile .label{font-size:17px;font-weight:750;line-height:1.2}.workflow-tile .bottom{display:flex;align-items:end;justify-content:space-between;margin-top:auto}.workflow-tile .count{font-size:30px;line-height:1;font-weight:750}.workflow-tile .arr{font-size:23px;color:var(--mint)}
 .workflow-tools{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap;margin-bottom:18px}body[data-workflow-view="overview"] .workflow-tools,body[data-workflow-view="overview"] #backPageBtn,body[data-workflow-view="overview"] #pageSubtitle{display:none}
-body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:none!important}
+body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome):not(#tcHome){display:none!important}
 .flow-page-head{display:flex;justify-content:space-between;align-items:center;gap:14px;flex-wrap:wrap;margin-bottom:14px}.flow-page-head h2{font-size:20px;margin:0}.flow-page-head p{margin:3px 0 0;color:var(--muted);font-size:12px}
 .workflow-archive-card{display:grid;grid-template-columns:1fr 2fr auto;gap:14px;align-items:center;border-top:1px solid var(--hair);padding:15px}.workflow-archive-card:first-child{border-top:0}
 #view-history>.notice,#view-shortlist>.rules,#view-opportunities>.rules{display:none}
@@ -118,14 +118,95 @@ body[data-workflow-view="overview"] #view-overview>*:not(#workflowHome){display:
 .life-timeline p{white-space:pre-wrap}
 #lifeCompleteForm .field{margin:14px 0}
 #interviewCompleteForm .modalbar,#histForm .modalbar{flex-wrap:wrap}
+/* A separate prospect list, outside the eight application stages. */
+#tcHome{display:flex;align-items:center;justify-content:space-between;gap:20px;background:var(--navy);color:white;border:0;border-radius:16px;text-align:left;width:100%;padding:20px 24px;box-shadow:var(--shadow);margin:-8px 0 25px}
+#tcHome:hover{background:#1c354d}
+#tcHome strong{display:block;font-size:18px;letter-spacing:-.03em}
+#tcHome small{display:block;color:#c8d6e2;font-size:13px}
+#tcHome .tc-arrow{flex:none;font-size:21px;background:#b7eee0;color:#10382e;width:36px;height:36px;border-radius:50%;display:grid;place-items:center}
+body[data-workflow-view="targets"] .workflow-tools [data-goto="targets"]{display:none}
+#view-targets{overflow-wrap:anywhere}
+#view-targets :is(.panel,h3,p){margin:0}
+#view-targets .tiny,#view-targets label{color:#52677c}
+#view-targets .panel{padding:20px}
+#view-targets [hidden]{display:none!important}
+#view-targets .field label{font-size:12px}
+#view-targets .field input,#view-targets .field textarea,#view-targets .field select{min-width:0;max-width:100%;line-height:1.45}
+#view-targets textarea{display:block}
+#view-targets a{font-weight:650}
+.tc-bar,.tc-line{display:flex;align-items:center;flex-wrap:wrap;gap:10px;justify-content:space-between}
+.tc-bar{margin-bottom:16px}
+.tc-bar .field{min-width:0;flex:1 1 150px}
+.tc-bar .field:first-child{flex:2 1 240px}
+.tc-bar .btn{align-self:end;min-height:40px}
+.tc-grid{display:grid;grid-template-columns:minmax(260px,27%) minmax(0,1fr);gap:18px;align-items:start}
+#view-targets #tcDirectory{padding:0}
+#tcList{max-height:78vh;overflow-y:auto}
+#tcCount{display:block;padding:12px 16px;font-size:12px;font-weight:700;background:#f8fafc}
+.tc-row{color:var(--ink);width:100%;text-align:left;display:grid;grid-template-columns:24px minmax(0,1fr);gap:8px;border:0;border-top:1px solid var(--hair);background:white;padding:14px 12px}
+.tc-row b{font-size:15px;display:block}
+.tc-row .tiny{display:block}
+.tc-row .pill{margin:5px 3px 0 0;white-space:normal}
+.tc-row:hover{background:#f6f9fb}
+.tc-row[aria-current=true]{box-shadow:inset 4px 0 var(--mint);background:#eef9f6}
+.tc-row:focus-visible{outline-offset:-3px}
+.tc-num{font-size:12px;font-weight:750;font-variant-numeric:tabular-nums;color:#176c5d;padding-top:3px}
+#tcDetail{min-width:0}
+#tcDetail h2{font-size:25px}
+#tcDetail h3{margin-bottom:5px}
+#tcDetail .tc-band{border-bottom:1px solid var(--hair);padding-bottom:18px;margin-bottom:18px}
+#tcDetail .tc-cols{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px;margin:15px 0}
+#tcDetail .tc-contact{border:1px solid #d8e3ea;border-radius:10px;padding:13px}
+#tcDetail .tc-contact:first-child{background:#f0faf6;border-color:#cde6df}
+#tcDetail .tc-contact a{display:block;margin:6px 0 2px;font-size:16px}
+#tcDetail .tc-contact p{margin-top:6px}
+#tcDetail .tc-alert{background:#fff5e5;color:#75440a;border-radius:10px;padding:12px 14px;margin-bottom:15px;font-size:13px}
+#tcDetail .tc-links{display:flex;flex-wrap:wrap;gap:6px 18px;margin-top:10px;font-size:12px}
+#tcDetail .tc-save{position:sticky;bottom:0;background:#fff;border-top:1px solid var(--hair);padding:12px 0 0;margin-top:16px}
+#tcDetail .tc-save [role=status]{flex:1 1 100px;font-size:12px}
+#tcDetail .tc-save [data-error=true]{color:#9b4346}
+#tcDetail .tc-block{margin-top:15px}
+#tcDetail summary{cursor:pointer;font-size:13px;font-weight:700}
+#tcDetail ol{padding-left:20px;font-size:13px}
+#tcDetail button:disabled{cursor:default;opacity:.62}
+#tcDetail .tc-up{display:none}
+#view-targets #tcDetail .panel{overflow:visible;padding:22px}
+@media(min-width:821px){#tcDirectory{position:sticky;top:12px}}
+@media(max-width:820px){
+ .tc-grid{grid-template-columns:minmax(0,1fr)}
+ #tcList{max-height:265px}
+ .tc-row{padding:10px 12px}
+ #tcDetail .tc-up{display:inline-flex}
+ #tcDetail .tc-cols{grid-template-columns:minmax(0,1fr)}
+ #view-targets #tcDetail .panel{padding:15px}
+ #view-targets .field input,#view-targets .field select,#view-targets .field textarea{font-size:16px}
+ .tc-bar .field:first-child{flex-basis:100%}
+ #tcHome{padding:18px}
+}
 </style></head>
 <body><div class="app"><aside class="sidebar"><div class="logo"><div class="mark">AE</div><div><b>Search Desk</b><small>Career command centre</small></div></div><nav class="nav" id="nav"><button data-view="overview" class="active">▦ &nbsp; Overview</button><button data-view="opportunities">▤ &nbsp; Vacancies</button><button data-view="shortlist">☆ &nbsp; Shortlist</button><button data-view="history">◷ &nbsp; Application history</button><button data-view="followups">◴ &nbsp; Follow-ups</button><button data-view="interviews">▣ &nbsp; Interviews</button><button data-view="documents">▣ &nbsp; Documents</button><button data-view="settings">⚙ &nbsp; Settings & backup</button></nav><div class="sidebar-bottom"><strong>Approval-first workflow</strong><span>Discovery → shortlist → Craig’s approval → Sophie’s preparation → Alex QA → ready to apply. No automated submissions or recruiter contact.</span></div></aside>
 <main class="main">
  <div class="topline"><div><button class="btn small" type="button" id="backPageBtn" disabled style="margin-bottom:10px">← Back</button><div class="eyebrow">ACCOUNT EXECUTIVE / CAREER STRATEGY</div><h1 id="pageTitle">Your next AE role, organised.</h1><p class="subtitle" id="pageSubtitle">A focused, evidence-led search across industries. Salary means guaranteed base, not OTE.</p></div><div class="actions"><button class="btn mint" type="button" id="syncFeedBtn">↻ Load new leads</button><button class="btn" id="exportBtn">⇩ Export backup</button><button class="btn primary" id="addBtn">＋ Add vacancy</button></div></div>
-<div class="workflow-tools"><button class="btn small" data-goto="overview">⌂ Home</button><button class="btn small" data-goto="interviews">Interviews</button><button class="btn small" data-goto="documents">Documents</button><button class="btn small" data-goto="settings">Settings</button></div>
+<div class="workflow-tools"><button class="btn small" data-goto="overview">⌂ Home</button><button class="btn small" data-goto="targets">Target companies</button><button class="btn small" data-goto="interviews">Interviews</button><button class="btn small" data-goto="documents">Documents</button><button class="btn small" data-goto="settings">Settings</button></div>
 <div id="preparationFeedback" class="notice" role="status" aria-live="polite" aria-atomic="true" hidden></div>
 <div id="feedBanner" class="notice" role="status" style="margin:13px 0 0">Live feed: awaiting publication. To restore your existing applications and vacancies, import your private starting-data JSON in Settings & backup. Your private records are never published with this site.</div>
- <section class="view active" id="view-overview"><div class="workflow-home" id="workflowHome" aria-label="Eight-stage application workflow"></div><div class="grid4 grid6" id="metrics"></div><div class="panel panelpad" style="margin:0 0 17px"><div class="sectionhead" style="margin-bottom:8px"><div><h2>Approved for preparation</h2><p>Craig approves each vacancy for Sophie. Alex reviews the prepared pack before release.</p></div><span class="pill" id="approvalCount">0 approved</span></div><div id="approvedQueue" class="tiny">No roles approved yet.</div></div><div class="rules"><div><strong>Two salary rules. One approval gate.</strong><p>London / Kent hybrid or office: £60,000+ base · Fully UK remote: £45,000+ base · Permanent IC roles only</p></div><span class="pill">No applications are sent from this dashboard</span></div><div class="split"><div><div class="sectionhead"><div><h2>Best opportunities to review</h2><p>Indicative fit ranks, checked against your verified Master CV</p></div><button class="btn small" data-goto="shortlist">Full shortlist →</button></div><div class="panel" id="overviewJobs"></div></div><div><div class="sectionhead"><div><h2>Next decisions</h2><p>Protect time and avoid duplicates</p></div></div><div class="panel sidebarpanel"><h3>Next follow-ups</h3><div id="followups"></div><button type="button" class="btn small" data-goto="followups" style="margin-top:12px;width:100%">Open follow-up centre →</button><div class="divider"></div><p class="tiny">All scores are editorial assessments, not guarantees of hiring. Opening a vacancy link is not an application.</p></div></div></div></section>
+ <section class="view active" id="view-overview"><div class="workflow-home" id="workflowHome" aria-label="Eight-stage application workflow"></div><button id="tcHome" type="button" data-goto="targets"><span><strong>Target companies</strong><small>Research employers, review messages and track conversations outside the vacancy list.</small></span><span class="tc-arrow" aria-hidden="true">→</span></button><div class="grid4 grid6" id="metrics"></div><div class="panel panelpad" style="margin:0 0 17px"><div class="sectionhead" style="margin-bottom:8px"><div><h2>Approved for preparation</h2><p>Craig approves each vacancy for Sophie. Alex reviews the prepared pack before release.</p></div><span class="pill" id="approvalCount">0 approved</span></div><div id="approvedQueue" class="tiny">No roles approved yet.</div></div><div class="rules"><div><strong>Two salary rules. One approval gate.</strong><p>London / Kent hybrid or office: £60,000+ base · Fully UK remote: £45,000+ base · Permanent IC roles only</p></div><span class="pill">No applications are sent from this dashboard</span></div><div class="split"><div><div class="sectionhead"><div><h2>Best opportunities to review</h2><p>Indicative fit ranks, checked against your verified Master CV</p></div><button class="btn small" data-goto="shortlist">Full shortlist →</button></div><div class="panel" id="overviewJobs"></div></div><div><div class="sectionhead"><div><h2>Next decisions</h2><p>Protect time and avoid duplicates</p></div></div><div class="panel sidebarpanel"><h3>Next follow-ups</h3><div id="followups"></div><button type="button" class="btn small" data-goto="followups" style="margin-top:12px;width:100%">Open follow-up centre →</button><div class="divider"></div><p class="tiny">All scores are editorial assessments, not guarantees of hiring. Opening a vacancy link is not an application.</p></div></div></div></section>
+ <section class="view" id="view-targets" aria-label="Target companies">
+  <div id="tcState" role="status" class="notice">Checking private access…</div>
+  <div id="tcDesk" hidden>
+   <div class="tc-bar">
+    <div class="field"><label for="tcQuery">Search companies and contacts</label><input type="search" id="tcQuery" autocomplete="off" placeholder="Company, sector or person"></div>
+    <div class="field"><label for="tcStage">Stage</label><select id="tcStage"><option value="">All stages</option></select></div>
+    <div class="field"><label for="tcFilter">Show</label><select id="tcFilter"><option value="">All companies</option><option value="due">Due or overdue</option><option value="planned">Follow-up set</option><option value="match">Possible duplicates</option></select></div>
+    <button type="button" class="btn" id="tcReset">Clear filters</button>
+    <button type="button" class="btn" id="tcRefresh">Refresh</button>
+   </div>
+   <div class="tc-grid">
+    <div class="panel" id="tcDirectory"><span id="tcCount" aria-live="polite"></span><div id="tcList"></div></div>
+    <div id="tcDetail"></div>
+   </div>
+  </div>
+ </section>
  <section class="view" id="view-opportunities"><div class="flow-page-head"><div><h2>All Outstanding</h2><p>Every outstanding vacancy, including alternatives and leads awaiting checks.</p></div><button class="btn primary" type="button" data-add-vacancy>＋ Add vacancy</button></div><div class="rules"><div><strong>Opportunity review</strong><p>Search, filter and inspect each role, including strengths, material gaps and salary evidence.</p></div><span class="pill">Applied / rejected employers suppressed</span></div><div class="panel panelpad"><div class="filterbox"><div class="field"><label>Search company, role, keyword</label><input id="searchInput" placeholder="e.g. software, distribution, enterprise"></div><div class="field"><label>Guaranteed base</label><select id="salaryFilter"><option value="any">All roles · include checks needed</option><option value="criteria">My verified salary minimums</option><option value="60000">£60,000+ floor</option><option value="75000">£75,000+ floor</option><option value="100000">£100,000+ floor</option></select></div><div class="field"><label>Working pattern</label><select id="patternFilter"><option value="any">All patterns</option><option>Remote</option><option>Hybrid</option><option>Office</option></select></div><div class="field"><label>Industry</label><select id="industryFilter"><option value="any">All industries</option></select></div><div class="field"><label>Date posted</label><select id="dateFilter"><option value="any">Any date</option><option value="7">Last 7 days</option><option value="14">Last 14 days</option><option value="30">Last 30 days</option><option value="unknown">Unconfirmed date</option></select></div><div class="field"><label>Status</label><select id="statusFilter"><option value="any">All statuses</option></select></div></div><div class="filterextras"><label><input type="checkbox" id="onlyShort"> Shortlisted only</label><label><input type="checkbox" id="onlyVerified"> Verified salary only</label><label><input type="checkbox" id="hideNeeds"> Hide unverified / uncertain roles</label><button class="btn small" id="resetFilters">Clear filters</button></div></div><div class="panel"><div class="listhead"><strong id="resultsCount">Vacancies</strong><select class="sortselect" id="sortFilter"><option value="fit">Sort by overall fit</option><option value="posted">Newest posted</option><option value="salary">Highest guaranteed base</option><option value="company">Company A–Z</option></select></div><div id="jobList"></div></div></section>
  <section class="view" id="view-shortlist"><div class="rules"><div><strong>Your five highest-fit researched opportunities</strong><p>Ranked by overall fit and readiness, not by the highest advertised OTE.</p></div><span class="pill">Preparing is not submitting</span></div><div class="sectionhead"><div><h2>Prioritised shortlist</h2><p>Up to five researched roles, ranked by fit. When a role leaves, the next eligible vacancy moves up from All Outstanding.</p></div><span class="pill" id="shortCount"></span></div><p class="tiny" id="shortlistFeedback" role="status" aria-live="polite"></p><div class="panel" id="shortList"></div></section>
 
@@ -2606,7 +2687,7 @@ async function recordWorkflowApplication(id,route='employer'){
 }
 
 function draw(){reconcileApplications(data);drawExcludedVacancies();drawOverview();drawFollowUps();drawInterviews();drawFilters();drawJobs();drawShort();drawHistory();drawDocuments();drawWorkflow();save()}
-const subtitles={overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Verified application files and separate agency reviews.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Application reminders, interview decisions and thank-yous.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
+const subtitles={targets:['Target companies','Explore future AE opportunities. Changes stay in this private list. You decide when to reach out.'],overview:['AE Search Desk','Eight stages. One controlled workflow.'],opportunities:['All Outstanding','Unapproved vacancies ranked by fit.'],shortlist:['Shortlist','Highest-fit researched vacancies for your decision.'],approved:['Preparation & Alex QA','Approved roles, prepared packs and independent review.'],ready:['Ready to apply','Verified application files and separate agency reviews.'],history:['Application history','Active submissions and recruitment progress.'],followups:['Follow-ups','Application reminders, interview decisions and thank-yous.'],archive:['Closed & archived','Past applications and vacancy exclusions.'],interviews:['Interviews','Recordings and interview appointments.'],documents:['Documents','Private application documents.'],settings:['Settings & Backup','Security, history and backup controls.']};
 const pageTrail=[];
 function navSnapshot(){
  const ids=['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter','historySearch','archiveSearch','archiveHistoryFilter','followFilter','followSearch','interviewFilter','interviewSearch','docFilter','docTarget'];
@@ -2614,13 +2695,17 @@ function navSnapshot(){
 }
 function navigate(v,restore=null){
  if(!subtitles[v])return;
+ if(activeView==='targets'&&v!=='targets'&&!targetDesk.leave())return;
  if(v!=='ready'&&$('submissionFeedback'))$('submissionFeedback').hidden=true;
  if(!restore&&v!==activeView){pageTrail.push(navSnapshot());if(pageTrail.length>60)pageTrail.shift();}
  activeView=v;document.body.dataset.workflowView=v;document.querySelectorAll('.view').forEach(n=>n.classList.toggle('active',n.id==='view-'+v));document.querySelectorAll('.nav button').forEach(n=>n.classList.toggle('active',n.dataset.view===v));$('pageTitle').textContent=subtitles[v][0];$('pageSubtitle').textContent=subtitles[v][1];
  if(restore){for(const [id,val] of restore.filters){const el=$(id);if(!el)continue;if(el.type==='checkbox')el.checked=val;else el.value=val;}if(v==='opportunities')drawJobs();if(v==='shortlist')drawShort();if(v==='history')drawHistory();if(v==='followups')drawFollowUps();if(v==='interviews')drawInterviews();if(v==='documents')renderDocumentList();}
  $('backPageBtn').disabled=!pageTrail.length;window.scrollTo({top:restore?.scroll||0,behavior:'instant'});if(['documents','interviews','approved','ready'].includes(v))void loadDocuments();if(['approved','ready','archive'].includes(v))drawWorkflow();
+ if(v==='targets')targetDesk.open();
+ targetDesk.route(v);
+ return true;
 }
-function goBackPage(){if($('detailBack').classList.contains('show')){closeModal();return;}const prior=pageTrail.pop();if(prior)navigate(prior.view,prior);}
+function goBackPage(){if($('detailBack').classList.contains('show')){closeModal();return;}const prior=pageTrail.pop();if(prior&&!navigate(prior.view,prior))pageTrail.push(prior);}
 function field(label,name,value='',type='text',wide=false,extra=''){return `<div class="field ${wide?'wide':''}"><label for="f-${name}">${esc(label)}</label><input type="${type}" name="${name}" id="f-${name}" value="${esc(value)}" ${extra}></div>`}
 function choose(label,name,value,opts,wide=false){return `<div class="field ${wide?'wide':''}"><label for="f-${name}">${esc(label)}</label><select name="${name}" id="f-${name}">${opts.map(s=>`<option ${s===value?'selected':''}>${esc(s)}</option>`).join('')}</select></div>`}
 function area(label,name,value,wide=true){return `<div class="field ${wide?'wide':''}"><label for="f-${name}">${esc(label)}</label><textarea name="${name}" id="f-${name}">${esc(value)}</textarea></div>`}
@@ -3135,6 +3220,7 @@ const CLOUD_ENABLED_KEY='ae-searchdesk-cloud-enabled-v1';
 let cloudClient=null,cloudUser=null,cloudEnabled=false,cloudBusy=false,cloudTimer=null,cloudStarting=true;
 function cloudMessage(message){if($('cloudStatus'))$('cloudStatus').textContent=message;}
 function cloudControls(){
+ targetDesk.auth();
  const signed=!!cloudUser;
  $('cloudSignIn').style.display=signed?'none':'';
  $('cloudSignOut').style.display=signed?'':'none';
@@ -3349,7 +3435,7 @@ async function initPrivateCloud(){
    if(activeView==='documents'||documentRecordsOwner!==cloudUser?.id)void loadDocuments();
   });
  }catch(err){cloudMessage('Cloud sign-in unavailable: '+(err.message||String(err))+'. Browser records are unaffected.');}
- finally{cloudStarting=false}
+ finally{cloudStarting=false;targetDesk.auth()}
 }
 $('cloudSignIn').onclick=async()=>{
  if(!cloudClient){cloudMessage('Cloud sign-in library has not loaded yet.');return;}
@@ -3426,5 +3512,254 @@ document.addEventListener('click',e=>{
  const history=e.target.closest('[data-open-docs-history]');
  if(history){openDocumentsFor('history',history.dataset.openDocsHistory);}
 });
-load();$('archiveSearch').addEventListener('input',drawWorkflow);$('archiveHistoryFilter').addEventListener('change',drawWorkflow);document.querySelectorAll('.nav button').forEach(n=>n.onclick=()=>navigate(n.dataset.view));document.addEventListener('click',e=>{const b=e.target.closest('[data-open]')||(!e.target.closest('a,button,input,select,textarea')?e.target.closest('.job')?.querySelector('[data-open]'):null);if(b){try{openJob(b.dataset.open)}catch(err){console.error('Unable to open vacancy',err);alert('Could not open vacancy details. Please refresh the page and try again. Error: '+err.message)}return}const m=e.target.closest('[data-metric]');if(m){const n=Number(m.dataset.metric);if(n===2){navigate('shortlist');return}if(n===4){navigate('followups');return}if(n===5){navigate('interviews');return}['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter'].forEach(id=>{const el=$(id);if(el)el.value='any'});$('searchInput').value='';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;if(n===1)$('salaryFilter').value='criteria';if(n===3){$('statusFilter').value='any';$('hideNeeds').checked=false;drawJobs();$('jobList').innerHTML=sorted(groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j)))).map((j,i)=>card(j,i)).join('')||'<div class="empty">No vacancies currently need verification.</div>';$('resultsCount').textContent=groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j))).length+' employers requiring checks';navigate('opportunities');return}drawJobs();navigate('opportunities');return}const iv=e.target.closest('[data-edit-interview]');if(iv){editInterview(iv.dataset.editInterview);return}const h=e.target.closest('[data-history]');if(h){openHistory(h.dataset.history);return}const v=e.target.closest('[data-goto]');if(v)navigate(v.dataset.goto)});$('addBtn').onclick=()=>openJob();$('addHistoryBtn').onclick=()=>openHistory();$('closeDocumentPreview').onclick=closeDocumentPreview;$('documentPreviewBack').onclick=e=>{if(e.target===$('documentPreviewBack'))closeDocumentPreview();};$('closeDrawer').onclick=closeModal;$('backDrawerBtn').onclick=closeModal;$('backPageBtn').onclick=goBackPage;$('detailBack').onclick=e=>{if(e.target===$('detailBack'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('documentPreviewBack').hidden)closeDocumentPreview();else closeModal();}});['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter'].forEach(id=>$(id).addEventListener('input',drawJobs));$('resetFilters').onclick=()=>{$('searchInput').value='';$('salaryFilter').value='any';$('patternFilter').value='any';$('industryFilter').value='any';$('dateFilter').value='any';$('statusFilter').value='any';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;$('sortFilter').value='fit';drawJobs()};$('historySearch').oninput=drawHistory;$('followFilter').onchange=drawFollowUps;$('followSearch').oninput=drawFollowUps;$('interviewFilter').onchange=drawInterviews;$('interviewSearch').oninput=drawInterviews;$('bookInterview').onclick=()=>{const id=$('interviewTarget').value;if(!id){alert('Choose an application first.');return;}editInterview(id)};$('exportBtn').onclick=exportJson;$('exportJson').onclick=exportJson;$('exportCsv').onclick=exportCsv;$('syncFeedBtn').onclick=syncPublishedFeed;$('importJson').onclick=()=>$('fileInput').click();$('importHistoryBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{importFile(e.target.files[0]);e.target.value=''};document.body.dataset.workflowView='overview';draw();initPrivateCloud();
+// Cloud-only prospect records. Keep out of workspace merges, backups and vacancy counts.
+const targetDesk=(()=>{
+ const stages=['Research','Qualified','Ready for outreach','Contacted','Conversation','Opportunity','Interview','Parked'];
+ const editable=['stage','followUp','nextStep','salary','location','intro','notes','draft'];
+ const table='ae_target_companies';
+ let owner='',version=0,records=[],remoteNames=[],selected='',busy=false,dirty=false,loaded=false,checksOK=false;
+ const current=()=>records.find(r=>r.id===selected);
+ const rows=x=>Array.isArray(x)?x:[];
+ const byRank=(a,b)=>Number(a.data.rank)-Number(b.data.rank)||a.data.company.localeCompare(b.data.company);
+ const stage=d=>stages.includes(d.stage)?d.stage:stages[0];
+ const dated=d=>/^\d{4}-\d{2}-\d{2}$/.test(d.followUp)&&stage(d)!=='Parked';
+ const due=d=>dated(d)&&d.followUp<=lifeToday();
+ const button=(text,action)=>'<button type="button" class="btn small" data-tc="'+action+'">'+esc(text)+'</button>';
+ function link(label,url,profile=false){
+  const safe=safeJobUrl(url);
+  if(!/^https:\/\//i.test(safe)||profile&&!/^https:\/\/([a-z0-9-]+\.)*linkedin\.com\/in\//i.test(safe))return esc(label);
+  return '<a href="'+esc(safe)+'" target="_blank" rel="noopener noreferrer">'+esc(label)+' ↗</a>';
+ }
+ function names(workspace){
+  return [...rows(workspace?.history),...rows(workspace?.jobs)].filter(Boolean).map(r=>({
+   keys:[r.company,r.hiringEmployer,r.employer].map(companyKey).filter(Boolean),
+   description:[r.company,r.role,r.status].filter(Boolean).join(' · ')
+  }));
+ }
+ function matches(d){
+  const keys=[d.company,...rows(d.aliases)].map(companyKey).filter(Boolean);
+  return [...new Set([...remoteNames,...names(data)].filter(r=>r.keys.some(k=>keys.includes(k))).map(r=>r.description))];
+ }
+ function state(html){
+  $('tcDesk').hidden=true;$('tcState').hidden=false;$('tcState').innerHTML=html;
+ }
+ function message(text,isError=false){
+  if(!$('tcMessage'))return;
+  $('tcMessage').textContent=text;$('tcMessage').dataset.error=String(isError);
+ }
+ function reset(){
+  version++;owner='';records=[];remoteNames=[];selected='';busy=dirty=loaded=checksOK=false;
+  $('tcDetail').replaceChildren();$('tcList').replaceChildren();$('tcCount').textContent='';
+  for(const el of $('tcDesk').querySelectorAll('.tc-bar input,.tc-bar select,.tc-bar button'))el.disabled=false;
+  clearFilters();state('Checking private access…');
+ }
+ function auth(){
+  if(owner&&owner!==cloudUser?.id)reset();
+  // Avoid making a Supabase call from within onAuthStateChange.
+  if(activeView==='targets'&&!cloudStarting&&!owner)setTimeout(()=>{if(activeView==='targets'&&!owner)open()},0);
+ }
+ function route(v){
+  try{
+   const loc=window.location;
+   if(!loc||loc.hash&&loc.hash!=='#targets')return;
+   const hash=v==='targets'?'#targets':'';
+   if(loc.hash!==hash)window.history.replaceState(window.history.state,'',loc.pathname+loc.search+hash);
+  }catch{}
+ }
+ function leave(){
+  if(busy){message('Saving changes. Please wait before leaving.');return false;}
+  if(dirty&&!confirm('Discard unsaved changes to this company?'))return false;
+  if(dirty){dirty=false;detail();}
+  return true;
+ }
+ async function lookup(id){
+  const result=await cloudClient.from('ae_workspace').select('jobs:content->jobs,history:content->history').eq('user_id',id).maybeSingle();
+  if(result.error||!Array.isArray(result.data?.jobs)||!Array.isArray(result.data?.history))throw Error('Unable to check workspace');
+  return names(result.data);
+ }
+ async function open(){
+  if(cloudStarting)return;
+  if(!cloudUser||!cloudClient){
+   reset();state('Sign in to view your private companies. <button type="button" class="btn small" data-goto="settings">Open Settings</button>');return;
+  }
+  if(owner&&owner!==cloudUser.id)reset();
+  if(busy||dirty)return;
+  const id=owner=cloudUser.id,request=++version;
+  loaded=false;state('Loading your private companies…');
+  try{
+   const [result,verified]=await Promise.all([
+    cloudClient.from(table).select('id,data,updated_at').eq('user_id',id),
+    lookup(id).catch(()=>null)
+   ]);
+   if(request!==version||cloudUser?.id!==id)return;
+   if(result.error||!Array.isArray(result.data))throw Error('Unable to load list');
+   records=result.data.filter(r=>r?.id&&r.updated_at&&typeof r.data?.company==='string').sort(byRank);
+   if(records.length!==result.data.length)throw Error('Invalid record');
+   checksOK=!!verified;remoteNames=verified||[];loaded=true;
+   if(!records.length){state('No target companies saved yet. '+button('Refresh','retry'));return;}
+   $('tcState').hidden=true;$('tcDesk').hidden=false;
+   directory();detail();
+  }catch{
+   if(request===version)state('Could not load target companies. Check your sign-in and connection. '+button('Retry','retry'));
+  }
+ }
+ function filtered(){
+  const q=$('tcQuery').value.trim().toLowerCase(),s=$('tcStage').value,f=$('tcFilter').value;
+  return records.filter(({data:d})=>{
+   if(s&&stage(d)!==s)return false;
+   if(f==='due'&&!due(d)||f==='planned'&&!dated(d)||f==='match'&&!matches(d).length)return false;
+   return !q||[d.company,d.sector,d.location,...rows(d.aliases),...rows(d.contacts).flatMap(c=>[c.name,c.role])].join(' ').toLowerCase().includes(q);
+  });
+ }
+ function directory(){
+  const options=filtered();
+  if(!options.some(r=>r.id===selected)&&!dirty)selected=options[0]?.id||'';
+  $('tcCount').textContent=options.length+' of '+records.length+' companies  ·  '+records.filter(r=>due(r.data)).length+' due';
+  $('tcList').innerHTML=options.map(({data:d,id})=>
+   '<button type="button" class="tc-row" aria-current="'+(id===selected)+'" data-tc-id="'+esc(id)+'">'+
+    '<span class="tc-num">'+esc(String(d.rank||'–').padStart(2,'0'))+'</span><span><b>'+esc(d.company)+'</b><span class="tiny">'+esc(d.sector)+'</span>'+
+    pill(stage(d),stage(d)==='Ready for outreach'?'good':'')+
+    (dated(d)?pill((due(d)?'Due ':'')+dateFmt(d.followUp),due(d)?'warning':'blue'):'')+
+    (matches(d).length?pill('Check history','warning'):'')+'</span></button>'
+  ).join('')||'<div class="empty">No matches.</div>';
+ }
+ function warning(d){
+  const conflicts=matches(d);
+  if(!checksOK)return '<div class="tc-alert">Could not check the private vacancy list and application history. Refresh before copying a draft.</div>';
+  return conflicts.length?'<div class="tc-alert"><b>Possible previous activity</b><br>'+conflicts.map(esc).join('<br>')+'<br>Review the existing record before contacting this employer.</div>':'';
+ }
+ function areaFor(key,title,value,count=2){
+  return '<div class="field"><label for="tc-'+key+'">'+title+'</label><textarea autocomplete="off" id="tc-'+key+'" name="'+key+'" rows="'+count+'">'+esc(value)+'</textarea></div>';
+ }
+ function detail(){
+  const r=current();
+  if(!r){$('tcDetail').innerHTML='<div class="panel">Try another search or clear your filters.</div>';return;}
+  const d=r.data;
+  const contacts=rows(d.contacts).map((c,i)=>
+   '<div class="tc-contact"><span class="eyebrow">'+(i?'Alternative contact':'First approach')+'</span><h3>'+link(c.name,c.url,true)+'</h3>'+
+   '<span>'+esc(c.role)+'</span>'+(c.reason?'<p class="tiny">'+esc(c.reason)+'</p>':'')+'</div>').join('');
+  const history=rows(d.history).slice().reverse().map(h=>'<li>'+esc(dateFmt(h.date||londonDate(h.at)))+' · '+esc(h.stage)+'</li>').join('');
+  $('tcDetail').innerHTML=`<form id="tcForm" autocomplete="off" class="panel">
+   <div class="tc-band">
+    <div class="tc-line"><span class="eyebrow">${esc(d.sector)}</span><button class="btn small tc-up" type="button" data-tc="up">↑ Companies</button></div>
+    <div class="tc-line"><h2 tabindex="-1" id="tcName">${esc(d.company)}</h2>${link('Company website',d.website)}</div>
+    <div class="tiny">Research checked ${esc(dateFmt(d.checked))} · Speculative approach</div>
+    <div class="tc-cols"><div><h3>Why this fits</h3><p>${esc(d.fit)}</p></div><div><h3>Why now</h3><p>${esc(d.signal)}</p></div></div>
+    ${d.checks?'<p class="tiny"><b>Still to check</b> · '+esc(d.checks)+'</p>':''}
+    <div class="tc-links">${rows(d.sources).map(s=>link(s.label,s.url)).join('')}</div>
+   </div>
+   <div id="tcWarning">${warning(d)}</div>
+   <div class="tc-band">
+    <h3>Contacts</h3><p class="tiny">Start with one person. Check for an introduction or an unnamed agency client first.</p>
+    <div class="tc-cols">${contacts}</div>
+    <div class="tc-line"><h3>Outreach draft</h3><button type="button" class="btn small mint" data-tc="copy">Review &amp; copy</button></div>
+    ${areaFor('draft','Edit your message. Copying never sends it or changes the stage.',d.draft,8)}
+    <span class="tiny" id="tcCopyState" role="status"></span>
+   </div>
+   <h3>Next action</h3>
+   <div class="tc-cols">
+    <div class="field"><label for="tc-stage">Stage</label><select name="stage" id="tc-stage">${stages.map(s=>'<option'+(stage(d)===s?' selected':'')+'>'+s+'</option>').join('')}</select></div>
+    <div class="field"><label for="tc-followUp">Follow-up date</label><input id="tc-followUp" type="date" name="followUp" value="${esc(d.followUp)}"></div>
+    ${areaFor('nextStep','Next step',d.nextStep)}
+    ${areaFor('intro','Introductions and mutual connections',d.intro)}
+    ${areaFor('location','Location and working pattern',d.location)}
+    ${areaFor('salary','Guaranteed base and confidence',d.salary)}
+   </div>
+   ${areaFor('notes','Contact notes and replies',d.notes,3)}
+   <details class="tc-block"><summary>Stage history (${rows(d.history).length})</summary>${history?'<ol>'+history+'</ol>':'<p class="tiny">Stage changes appear here when saved.</p>'}</details>
+   <div class="tc-save tc-line"><span id="tcMessage" role="status">Private cloud · Saved separately from vacancies</span>
+    <button type="button" data-tc="undo" class="btn small" disabled>Undo edits</button>
+    <button type="submit" class="btn primary" id="tcSave" disabled>Save changes</button>
+   </div>
+  </form>`;
+  $('tcForm').onsubmit=saveRecord;
+  $('tcForm').oninput=$('tcForm').onchange=()=>{
+   if(busy)return;
+   dirty=true;lock(false);message('Unsaved changes');
+   $('tcCopyState').textContent='';
+  };
+ }
+ function lock(saving){
+  busy=saving;
+  for(const el of $('tcForm').elements)el.disabled=saving;
+  for(const el of $('tcDesk').querySelectorAll('.tc-bar input,.tc-bar select,.tc-bar button,.tc-row'))el.disabled=saving;
+  $('tcSave').disabled=$('tcForm').querySelector('[data-tc="undo"]').disabled=saving||!dirty;
+ }
+ async function saveRecord(e){
+  e.preventDefault();
+  const r=current(),id=owner,request=version;
+  if(!r||!loaded||!dirty||busy||!id||cloudUser?.id!==id)return;
+  const next={...r.data},fields=new FormData(e.target);
+  for(const key of editable)next[key]=String(fields.get(key)??'');
+  if(next.stage!==stage(r.data)){
+   const stamp=new Date().toISOString();
+   next.history=[...rows(next.history),{stage:next.stage,date:londonDate(stamp),at:stamp}];
+  }
+  lock(true);message('Saving…');
+  try{
+   const result=await cloudClient.from(table).update({data:next}).eq('user_id',id).eq('id',r.id)
+    .eq('updated_at',r.updated_at).select('id,data,updated_at').maybeSingle();
+   if(request!==version||cloudUser?.id!==id)return;
+   if(result.error)throw result.error;
+   if(result.data?.id!==r.id||!result.data?.updated_at||!result.data?.data){
+    message('Save conflict. Keep a copy of your edits, then refresh for the latest version.',true);return;
+   }
+   const savedName=r.data.company;
+   Object.assign(r,result.data);dirty=false;
+   if(!filtered().includes(r))clearFilters();
+   directory();detail();message('Saved · '+savedName);
+  }catch{
+   if(request===version)message('Save unconfirmed. Check your connection and retry. Your edits are still here.',true);
+  }finally{if(request===version)lock(false);}
+ }
+ async function copyDraft(){
+  const r=current(),id=owner,request=version,feedback=$('tcCopyState');
+  if(!r||busy||!id||cloudUser?.id!==id)return;
+  feedback.textContent='Checking existing activity…';
+  const verified=await lookup(id).catch(()=>null);
+  if(request!==version||cloudUser?.id!==id||current()!==r||feedback!==$('tcCopyState')||activeView!=='targets')return;
+  checksOK=!!verified;remoteNames=verified||[];
+  $('tcWarning').innerHTML=warning(r.data);
+  if(!checksOK){feedback.textContent='Unable to check existing records. Refresh before copying.';return;}
+  const field=$('tc-draft'),text=field.value.trim();
+  if(!text){feedback.textContent='Write a message first.';field.focus();return;}
+  const conflict=matches(r.data).length?'There is an existing dashboard record. Have you reviewed it?\n\n':'';
+  if(!confirm(conflict+'Copy this draft for '+r.data.company+'? Nothing will be sent.')){feedback.textContent='Copy cancelled.';return;}
+  try{await navigator.clipboard.writeText(text);feedback.textContent='Copied. Nothing sent.';}
+  catch{field.focus();field.select();feedback.textContent='Copy the selected text manually. Nothing sent.';}
+ }
+ function clearFilters(){$('tcQuery').value=$('tcStage').value=$('tcFilter').value='';}
+ function init(){
+  $('tcStage').innerHTML+=stages.map(s=>'<option>'+s+'</option>').join('');
+  const filter=()=>{
+   directory();
+   if(!dirty){detail();$('tcList').scrollTop=0;}
+   else message('Save or undo your edits before switching companies.');
+  };
+  $('tcQuery').oninput=$('tcStage').onchange=$('tcFilter').onchange=filter;
+  $('tcReset').onclick=()=>{clearFilters();filter();};
+  $('tcRefresh').onclick=()=>{if(leave())open();};
+  $('view-targets').onclick=e=>{
+   const item=e.target.closest('[data-tc-id]'),action=e.target.closest('[data-tc]')?.dataset.tc;
+   if(item&&!busy){
+    if(item.dataset.tcId!==selected){
+     if(!leave())return;
+     selected=item.dataset.tcId;directory();detail();
+    }
+    $('tcName').focus({preventScroll:true});
+    $('tcDetail').scrollIntoView({block:'start'});
+   }
+   if(action==='up')$('tcDirectory').scrollIntoView({block:'start'});
+   if(action==='retry')open();
+   if(action==='undo'&&!busy){dirty=false;directory();detail();}
+   if(action==='copy')copyDraft();
+  };
+  window.addEventListener('beforeunload',e=>{if(dirty||busy){e.preventDefault();e.returnValue='';}});
+  window.addEventListener('hashchange',()=>{if(location.hash==='#targets'&&activeView!=='targets')navigate('targets');});
+  if(location.hash==='#targets')navigate('targets');
+ }
+ return {init,auth,open,leave,route};
+})();
+
+load();$('archiveSearch').addEventListener('input',drawWorkflow);$('archiveHistoryFilter').addEventListener('change',drawWorkflow);document.querySelectorAll('.nav button').forEach(n=>n.onclick=()=>navigate(n.dataset.view));document.addEventListener('click',e=>{const b=e.target.closest('[data-open]')||(!e.target.closest('a,button,input,select,textarea')?e.target.closest('.job')?.querySelector('[data-open]'):null);if(b){try{openJob(b.dataset.open)}catch(err){console.error('Unable to open vacancy',err);alert('Could not open vacancy details. Please refresh the page and try again. Error: '+err.message)}return}const m=e.target.closest('[data-metric]');if(m){const n=Number(m.dataset.metric);if(n===2){navigate('shortlist');return}if(n===4){navigate('followups');return}if(n===5){navigate('interviews');return}['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter'].forEach(id=>{const el=$(id);if(el)el.value='any'});$('searchInput').value='';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;if(n===1)$('salaryFilter').value='criteria';if(n===3){$('statusFilter').value='any';$('hideNeeds').checked=false;drawJobs();$('jobList').innerHTML=sorted(groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j)))).map((j,i)=>card(j,i)).join('')||'<div class="empty">No vacancies currently need verification.</div>';$('resultsCount').textContent=groupCompanyRoles(data.jobs.filter(j=>visible(j)&&verif(j))).length+' employers requiring checks';navigate('opportunities');return}drawJobs();navigate('opportunities');return}const iv=e.target.closest('[data-edit-interview]');if(iv){editInterview(iv.dataset.editInterview);return}const h=e.target.closest('[data-history]');if(h){openHistory(h.dataset.history);return}const v=e.target.closest('[data-goto]');if(v)navigate(v.dataset.goto)});$('addBtn').onclick=()=>openJob();$('addHistoryBtn').onclick=()=>openHistory();$('closeDocumentPreview').onclick=closeDocumentPreview;$('documentPreviewBack').onclick=e=>{if(e.target===$('documentPreviewBack'))closeDocumentPreview();};$('closeDrawer').onclick=closeModal;$('backDrawerBtn').onclick=closeModal;$('backPageBtn').onclick=goBackPage;$('detailBack').onclick=e=>{if(e.target===$('detailBack'))closeModal()};document.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!$('documentPreviewBack').hidden)closeDocumentPreview();else closeModal();}});['searchInput','salaryFilter','patternFilter','industryFilter','dateFilter','statusFilter','onlyShort','onlyVerified','hideNeeds','sortFilter'].forEach(id=>$(id).addEventListener('input',drawJobs));$('resetFilters').onclick=()=>{$('searchInput').value='';$('salaryFilter').value='any';$('patternFilter').value='any';$('industryFilter').value='any';$('dateFilter').value='any';$('statusFilter').value='any';$('onlyShort').checked=false;$('onlyVerified').checked=false;$('hideNeeds').checked=false;$('sortFilter').value='fit';drawJobs()};$('historySearch').oninput=drawHistory;$('followFilter').onchange=drawFollowUps;$('followSearch').oninput=drawFollowUps;$('interviewFilter').onchange=drawInterviews;$('interviewSearch').oninput=drawInterviews;$('bookInterview').onclick=()=>{const id=$('interviewTarget').value;if(!id){alert('Choose an application first.');return;}editInterview(id)};$('exportBtn').onclick=exportJson;$('exportJson').onclick=exportJson;$('exportCsv').onclick=exportCsv;$('syncFeedBtn').onclick=syncPublishedFeed;$('importJson').onclick=()=>$('fileInput').click();$('importHistoryBtn').onclick=()=>$('fileInput').click();$('fileInput').onchange=e=>{importFile(e.target.files[0]);e.target.value=''};document.body.dataset.workflowView='overview';draw();targetDesk.init();initPrivateCloud();
 </script></body></html>
